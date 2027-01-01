@@ -9,6 +9,7 @@ import math
 import re
 
 from forever_altstatus.journeys import hazards, water
+from forever_altstatus.turns import rest
 
 
 SIX = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"      # the addon's letters for 0 to 63
@@ -77,6 +78,7 @@ class WalkNet:
         found, seen = [], set()
         for bx in range(int((x - reach) // self.BUCKET), int((x + reach) // self.BUCKET) + 1):
             for by in range(int((y - reach) // self.BUCKET), int((y + reach) // self.BUCKET) + 1):
+                rest()
                 for e in self.buckets.get((bx, by), ()):
                     if e in seen:
                         continue
@@ -156,6 +158,7 @@ class WalkNet:
         wanted = {node for node in nodes if dist.get(node, math.inf) > field["within"]}
         leading, P = self.leading(field["side"]), self.P
         while heap and wanted:
+            rest()
             cost, u = heapq.heappop(heap)
             if cost > dist[u]:
                 continue

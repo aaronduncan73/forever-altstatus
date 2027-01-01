@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from forever_app.maps.worldview import WorldView
 from forever_app.maps.outdoorview import OutdoorRequest
 from forever_app.maps import gamemaps, gathering, maplayers, mapview, outdoor
-from forever_app.program import errlog
+from forever_app.program import background, errlog
 from forever_app.saved import addonsource
 from forever_app.window import theme
 import tkinter as tk
@@ -44,7 +44,8 @@ class ZoneMaps:
             if visit is not None and visit.ended:
                 return None
             try:
-                return work()
+                with background.at_work():
+                    return work()
             except Exception:
                 errlog.note()
                 return None

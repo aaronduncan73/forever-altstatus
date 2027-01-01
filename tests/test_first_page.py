@@ -156,20 +156,21 @@ class InTheWindow(unittest.TestCase):
     def test_what_is_chosen_while_a_route_is_worked_out_counts(self):
         started = []
         self.show("Dora")
-        with patch.object(background, "start", lambda _calls, work, done, failed=None: started.append((work, done))):
+        with patch.object(background, "start", lambda _calls, work, done, failed=None, rests=False: started.append((work, done, rests))):
             self.plans.forget()
             answers = []
             self.plans.ask("Dora", answers.append)
             self.app.settings["route_minutes"] = 30
-            work, done = started.pop()
+            work, done, rests = started.pop()
+            self.assertTrue(rests)                                              # the window has its turn meanwhile
             done(work())
             self.assertEqual((answers, len(started)), ([], 1))                  # it is out of date, so once more
-            work, done = started.pop()
+            work, done, _rests = started.pop()
             self.app.snapshot.view_changed()
             done(work())
             self.assertEqual((len(answers), started), (1, []))
             self.plans.want(["Ada"])
-            work, done = started.pop()
+            work, done, _rests = started.pop()
             self.plans.forget()                                                 # the saved files were read again
             done(work())
             self.assertIsNone(self.plans.get("Ada"))

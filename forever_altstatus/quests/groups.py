@@ -1,6 +1,7 @@
 """Shared stop grouping for journeys, preparation and hearth suggestions."""
 import math
 
+from forever_altstatus.turns import rest
 from .ranking import gives
 
 
@@ -10,6 +11,7 @@ def hubs(entries, radius):
     biggest stop."""
     hubs, loose = [], []
     for e in sorted(entries, key=lambda e: -gives(e)):
+        rest()
         if e["where"] is None:
             loose.append(e)
             continue

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The window answers sooner while routes are planned.** On Windows it was about four times as slow as usual for as long as What next?
+  or the to-do list worked out routes. Now it is two and a half times while you click without a pause, and the routes are ready
+  about three times as soon as before. The routes stay the same.
+
 - The companion addon 1.21.0 records time, XP, fights, quest progress, gold and loot. Open a character and choose
   **Last session** to see the breakdown. Time away stays out of play time. Quest plans prefer measured times.
 - **Setup check** and `/fas status` show recording problems. The addon batches scans, keeps the three best vendor

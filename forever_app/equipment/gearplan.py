@@ -45,6 +45,7 @@ hit:" effects score nothing.
 """
 from forever_app.maps import outdoor
 from forever_app.program import errlog, safefile
+from forever_altstatus.turns import rest
 from forever_altstatus.quests import dungeonxp, eligibility, routes
 from forever_altstatus.equipment import droprates, places, scoring, slots, upgrades
 import math
@@ -466,6 +467,7 @@ class ZoneXP:
         if getattr(self, "_needed_by", None) is None:
             out = defaultdict(list)
             for qid, q in self.records.items():
+                rest()
                 for pre in set(list(q["pre_all"] or []) + list(q["pre_any"] or [])
                                + [q["parent"], q["start_with"]]):
                     if pre:
@@ -639,6 +641,7 @@ class ZoneXP:
         if self._followers is None:
             followers = defaultdict(set)
             for qid, q in self.records.items():
+                rest()
                 for x in list(q["pre_all"] or []) + list(q["pre_any"] or []):
                     if x in self.records:
                         followers[x].add(qid)
@@ -699,6 +702,7 @@ class ZoneXP:
         leads = defaultdict(list)
         where = {qid: n for n, group in enumerate(line) for qid in group}
         for qid, q in allq.items():
+            rest()
             target = q["breadcrumb_for"] if q["breadcrumb_for"] in where else \
                 q["next"] if q["next"] in where else None
             if target is None or qid in kinds or not fits(qid):
@@ -842,6 +846,7 @@ class ZoneXP:
         view._needed_by = view._followers = None
         view._active = set(active)
         for qid in self.rules:
+            rest()
             if qid in self.records:
                 view.records[qid] = self.character_record(qid, skills, reps, spells, names)
         view._quests = {qid: view.records[qid] for qid in self._quests}
@@ -857,6 +862,7 @@ class ZoneXP:
         fits = self.applies(cls, race)
         rows = []
         for qid, q in todo.items():
+            rest()
             if eligibility.status(qid, q, level, done, active) in ("log", "open"):
                 continue
             reasons = eligibility.reasons(q, level, done, active, self.records, fits)

@@ -5,6 +5,7 @@ import math
 from forever_app.maps import outdoor, travel
 from forever_altstatus.journeys import casts
 from forever_altstatus.maps import towns
+from forever_altstatus.turns import rest
 
 
 class QuestJourneys:
@@ -32,6 +33,7 @@ class QuestJourneys:
         return travel.to_world(mid, x / 100, y / 100) if mid else None
 
     def __call__(self, pos, hub):
+        rest()
         if not pos or pos[0] == hub["zone_id"] or None in pos[1:3]:
             return None
         # Preserve the 20% grid used for scoring. Keep the same plan (and
@@ -48,6 +50,7 @@ class QuestJourneys:
 
     def within(self, pos, hub):
         """Minutes to walk or ride across one zone, by its real size: The Barrens is three times as wide as Westfall. Or None."""
+        rest()
         a, b = self._spot(*pos[:3]), self._spot(hub["zone_id"], hub["x"], hub["y"])
         if not self.om or not a or not b or a[0] != b[0]:
             return None

@@ -31,7 +31,7 @@ import re
 import sys
 from typing import NamedTuple
 
-from forever_app.program import errlog, folders
+from forever_app.program import background, errlog, folders
 from forever_app.saved import accounts
 from forever_app.start import accountchoice, companion, example, firstrun, gamefolder
 from forever_altstatus.saved.reader import Unusable
@@ -149,11 +149,6 @@ def log_failures(root, say):
     root.report_callback_exception = failed
 
 
-# Drawing means hundreds of short calls, and after each one the window may have to wait for a busy worker to let go.
-# At the usual 5 ms a list then takes seconds to fill.
-TURN = 0.0001
-
-
 def launch(sv_dir, session=None):
     try:
         import tkinter as tk
@@ -165,7 +160,7 @@ def launch(sv_dir, session=None):
 
     from forever_app.start.loadingview import LoadingView
     from forever_app.window import widgets
-    sys.setswitchinterval(TURN)
+    sys.setswitchinterval(background.TURN)
     accountchoice.set_windows_app_id()
     settings = ownfiles.load_settings()
     root = tk.Tk()

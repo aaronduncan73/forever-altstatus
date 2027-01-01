@@ -89,6 +89,12 @@ background.start(self.app.callbacks, work, done, failed)
 - An answer may come too late: the player has moved on. Use a `forever_ui.jobs.Slot` for work that can be replaced, a
   `forever_ui.visits.Visit` for a map or page, and `snapshot.guard` for data that may have been refreshed.
 - Map pictures have one worker of their own, so Pillow work is never done twice at once.
+- Python runs one thread at a time, so a worker slows the window down. `background.TURN` is how long the window waits at most
+  before a busy worker has to let it go on: 0.1 ms. Windows counts whole milliseconds, which makes that none at all, and both
+  lose most of the time by changing over. Planning a route therefore rests for a moment every 2 ms on Windows and every 5 ms elsewhere (`turns.WORK`, `turns.REST`): its loops
+  call `turns.rest`, and the job is started with `rests=True`. While only such jobs run, Windows uses a turn of 4 ms.
+- A job may say `rests=True` only if it calls `turns.rest` every few milliseconds all the way through. A long loop without it
+  makes the window wait 4 ms for every call it makes on Windows. So a new loop over all quests, or along the roads, needs the call too.
 
 ## Where code belongs
 
