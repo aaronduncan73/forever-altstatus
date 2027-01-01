@@ -22,8 +22,8 @@ def unbounded(source):
     limits.update(re.findall(r"cap\(\w+\.(\w+),\s*\d+\)", source))
     writes = re.findall(r"\b(?:db|c|state|s|L\.data|ForeverAltStatusDB)\.(\w+)\[[^\n=]+\]\s*=(?!=)", source)
     writes += re.findall(r"\b(?:db|c|state|L\.data|ForeverAltStatusDB)\.(\w+)\s*=\s*(?:[\w.]+ or )?\{\}", source)
-    for path, limit in re.findall(r"(?:L\.Bucket|A\.Append)\(([\w.]+),[^\n]+?,\s*(\d+)\)", source):
-        if int(limit):
+    for path, limit in re.findall(r"(?:L\.Bucket|A\.Append)\(([\w.]+),[^\n]+?,\s*(\d+|L\.LIMITS\.\w+)\)", source):
+        if limit != "0":
             limits.add(path.split(".")[-1])
     return set(writes) - limits
 
@@ -37,7 +37,9 @@ class CollectionLimits(unittest.TestCase):
     def test_saved_collections(self):
         corpus = "\n".join(p.read_text(encoding="utf-8") for p in ROOT.glob("*.lua") if p.name != "LegacyIDs.lua")
         self.assertFalse(unbounded(corpus))
-        for field, maximum in (("errors", 50), ("quests", 2000), ("samples", 1500), ("mobs", 3000), ("items", 300)):
-            self.assertRegex(corpus, rf"(?:Bucket|Append)\([\w.]+\.{field},.*?,\s*{maximum}\)")
+        self.assertRegex(corpus, r"Append\(db\.errors,.*?,\s*50\)")
+        for field, maximum in (("quests", 1000), ("samples", 500), ("mobs", 1000), ("items", 120)):
+            self.assertRegex(corpus, rf"L\.LIMITS = \{{[^}}]*\b{field}={maximum}\b")
+            self.assertRegex(corpus, rf"(?:Bucket|Append)\([\w.]+\.{field},.*?,\s*L\.LIMITS\.{field}\)")
         self.assertIn("if s.n >= 20 then return end", corpus)
         self.assertIn("if #keys <= 3 then return end", corpus)

@@ -23,6 +23,22 @@ class Recordings(unittest.TestCase):
         self.assertIn("180 XP", report)
         self.assertIn("Vale", report)
 
+    def test_short_visit_does_not_replace_the_last_session(self):
+        data, visit = sample(), sample()["session"]
+        data["kept"] = data["session"]
+        visit.update(start=1800086400)
+        visit["rows"]["7:12"].update(s=dict(still=44), xp={})
+        data["session"] = visit
+        ledger = companion.recordings({"v": 2, "chars": {"Ada": {"ledger": data}}})["ledgers"]["Ada"]
+        report = "".join(p[0] for p in session.details(ledger["session"], ledger["visit"]))
+        self.assertIn("180 XP", report)
+        self.assertRegex(report, r"A short visit since then on \d.* isn't counted here · 0m 44s active")
+        del data["kept"]                # older files, and a last session that is long enough
+        ledger = companion.recordings({"v": 2, "chars": {"Ada": {"ledger": data}}})["ledgers"]["Ada"]
+        report = "".join(p[0] for p in session.details(ledger["session"], ledger["visit"]))
+        self.assertIn("0m 44s active", report)
+        self.assertNotIn("visit", report)
+
     def test_brief_activities_and_singular_counts(self):
         row = sample()["session"]["rows"]["7:12"]
         row.update(s=dict(still=800, flight=196, dead=4), kills=1, deaths=1)

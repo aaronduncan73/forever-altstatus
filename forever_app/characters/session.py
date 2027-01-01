@@ -1,5 +1,6 @@
 """The last saved session, with AFK and transfers kept outside play rates."""
 from collections import Counter
+import datetime as dt
 from functools import partial
 
 from forever_app.window import theme
@@ -22,8 +23,23 @@ def _activity(key, label, seconds, active):
     return f"{percent} {label}{elapsed}"
 
 
-def details(session):
+def _when(session):
+    at = session.get("start", 0)
+    return f"{dt.datetime.fromtimestamp(at):%d %B %Y, %H:%M}".lstrip("0") if at else ""
+
+
+def _active(rows):
+    return sum(sum(row["s"].values()) - row["s"].get("away", 0) for row in rows)
+
+
+def details(session, visit=None):
+    """What to say about `session`. `visit` is a shorter one that came after it."""
     rows = session["rows"]
+    if when := _when(session):
+        yield when + "\n", "dim"
+    if visit and visit["rows"]:
+        later = f" on {_when(visit)}" if _when(visit) else ""
+        yield f"A short visit since then{later} isn't counted here · {duration(_active(visit['rows']))} active\n", "dim"
     states, xp, money = Counter(), Counter(), Counter()
     for row in rows:
         states.update(row["s"])
@@ -49,7 +65,7 @@ def details(session):
     yield f"Mail and auctions {coin(transfers)} · excluded from play\n", "dim"
     yield "\nZones and levels\n", "head"
     for row in sorted(rows, key=lambda r: (r["level"], r["zone"])):
-        seconds = sum(row["s"].values()) - row["s"].get("away", 0)
+        seconds = _active([row])
         value = sum(row["xp"].get(k, 0) for k in ("kill", "quest", "other"))
         yield f"{row['zone'] or 'Unknown'} · Level {row['level']} · {duration(seconds)} active · {value:,} XP\n", ""
 
@@ -57,8 +73,9 @@ def details(session):
 def show(app, who):
     text = app.panel.detail_window(("session", who), "Last session · " + who, partial(show, app, who), who=who)
     if text is not None:
-        last = app.loaded.get("ledgers", {}).get(who, {}).get("session", {"rows": []})
-        app.panel.rich_text(text, list(details(last)) if last["rows"] else [("No session recorded.", "dim")])
+        ledger = app.loaded.get("ledgers", {}).get(who, {})
+        last = ledger.get("session", {"rows": []})
+        app.panel.rich_text(text, list(details(last, ledger.get("visit"))) if last["rows"] else [("No session recorded.", "dim")])
 
 
 def link(app, who):

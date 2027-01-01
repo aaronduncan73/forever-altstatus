@@ -78,11 +78,11 @@ local function received(s,n,ctx)
         return
     end
     local c=ctx
-    local zone=L.Bucket(L.data.zones,c.map,512)
+    local zone=L.Bucket(L.data.zones,c.map,L.LIMITS.zones)
     zone.items=zone.items or {}
-    local item=L.Bucket(zone.items,s.id,300)
+    local item=L.Bucket(zone.items,s.id,L.LIMITS.items)
     item.parts=item.parts or {}
-    local part=L.Bucket(item.parts,c.area.part,64)
+    local part=L.Bucket(item.parts,c.area.part,L.LIMITS.parts)
     part[s.kind]=(part[s.kind] or 0)+n
 end
 

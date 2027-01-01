@@ -64,7 +64,8 @@ contract**: change it together with the code on both sides.
 | `Todo.lua` | The window behind `/fas`, with the to-do list and what was ticked off. |
 | `Storage.lua` | Layout 2, the three cheapest quotes for each item, error counts and size limits. |
 | `Ledger.lua` | Per-character time in each state, the XP bar, hearth readiness and the most recent session. |
-| `Encounters.lua` | Creature and fight samples, objective progress and hand-in timings. |
+| `Encounters.lua` | Kills, with their XP, and samples of fights. |
+| `QuestTimes.lua` | How much play each quest took, from being taken to the hand-in, and which creatures dropped its items. |
 | `Rewards.lua` | Money by source and recognised loot receipts, without auction prices. |
 | `Walks.lua` | Recording a walk with `/fas walk`. |
 | `LegacyIDs.lua` | Built by `tools/make_legacy.py`. Don't edit it. |
@@ -94,19 +95,24 @@ The optional `addon` and `game` fields describe the last login. `errors` keeps 5
 date and count. A problem never opens a window. Use `/fas status` in the game, or Help → Setup check after logout.
 Open Characters → a character → Last session for the most recent saved breakdown.
 
-Each character owns a `ledger`. Its `rows` and `session.rows` use map and level as keys. Each has at most
-1,500 rows, as does `areas` with the subzone added. A UI reload resumes the session. A new login starts a new session but keeps
+Each character owns a `ledger`. `L.LIMITS` at the top of `Ledger.lua` has the most rows of each list. Its `rows` and
+`session.rows` use map and level as keys, and `areas` has the subzone added. While `session` is shorter than five minutes without
+breaks, `kept` holds the last one that was longer, and the program shows that. At logout every fraction is rounded to
+hundredths. A UI reload resumes the session. A new login starts a new session but keeps
 the time, kills and drop observations already attributed to up to 40 open quests. Play and kills
 since the last progress carry forward to the next progress or hand-in, limited to the interval
-since acceptance. They do not increase the new session's totals. AFK seconds
+since acceptance. They do not increase the new session's totals. Taking a quest cuts the play since the last
+progress into `pending.pieces`. The new quest has no part in the earlier pieces, which wait for an older quest. So
+every second of play goes to one quest while a followed quest is open. Quests handed in on one map with no more than a minute of
+play in between share the way there, also in the rows that were saved a moment before. AFK seconds
 are part of the clock but excluded from play. Kill XP includes rested and group bonuses.
 If chat omits the rested amount, half the XP is inferred only for a solo kill matching
 one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a
 corroborating party kill, since quest hand-ins can produce the same message. The bar decides the total.
-`mobs` keeps up to 3,000 creature aggregates. `samples` keeps 1,500 groups of up to 20 timed single-target
+`mobs` keeps creature aggregates. `samples` keeps groups of up to 20 timed single-target
 fights. A death with the same creature ID as the target can be another spawn.
 Credit requires a party kill, matching kill XP, or an unambiguous solo loot confirmation.
-Unresolved deaths stay separate. `quests` has the last 2,000 hand-ins.
+Unresolved deaths stay separate. `quests` has the last hand-ins.
 The time between progress observations is shared between advancing quests.
 For an item objective, only a matching item or quest ID and observed progress establish a
 creature as a drop source. Up to 16 source IDs per open quest survive a reload. The last 64
@@ -124,7 +130,7 @@ For a reversible diagnostic check, use `/fas test error`, then `/fas status`. Af
 checking Setup, `/fas clear test` removes just that test. Other recorded problems are preserved.
 
 `money` uses signed copper. Mail and auctions reconcile the wallet separately. Only loot and quest money
-contribute to area income. Grey sales value is potential value only. Each of up to 512 zones keeps 300 distinct
-items with up to 64 subzones per item. A loot offer alone gives no receipt. Solo loot can use a cleared
+contribute to area income. Grey sales value is potential value only. Each zone keeps its
+distinct items, and the subzones of each. A loot offer alone gives no receipt. Solo loot can use a cleared
 slot plus a matching item message when inventory counts lag. Group loot needs a confirmed inventory
 increase. Unidentified sources remain separate from kills. Older readers can continue reading the earlier fields.

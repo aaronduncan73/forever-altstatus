@@ -106,7 +106,8 @@ alerts are cut short.
 
 **Last session**, on a character's page, shows where the time went since they last logged in: fighting, travelling, standing,
 at services, flying, dead, and away. Below that are the XP from quests and kills, the gold by where it came from, and each zone.
-A `/reload` carries on with the same session, and the next login starts a new one. It needs the companion addon, 1.21.0 or later.
+A `/reload` carries on with the same session, and the next login starts a new one. A visit of less than five minutes doesn't
+replace it: a line says when that was. It needs the companion addon, 1.21.0 or later.
 
 Click a character for a summary in the details panel: XP, professions and their next rank, **Spells to train**
 (the spells they can learn now and over the next ten levels, with a map to the nearest class trainer), bags,

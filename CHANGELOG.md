@@ -1,5 +1,18 @@
 # What's new
 
+## Unreleased
+
+Update the companion addon to version 1.22.0. The program offers **Update addon** when it starts.
+
+- **A short visit no longer replaces your last session.** Logging in for a moment used to push an evening's numbers off the page.
+  The last session of at least five minutes stays now, with its date, and a line says when a shorter visit came after it.
+- **Quest times are fairer.** When you took a new quest on the way, the travel before it was lost. It now goes to an older quest. Quests
+  that you hand in at one stop share the way there, where the first one used to get all of it. Times that were saved before stay as
+  they are.
+- **Gold from the mailbox stays mail** when you take a step beside it. It could count as earned by play.
+- **A session no longer stays "Unknown"** when the game is slow to name the zone after a login.
+- **The addon's file stays smaller.** A character's recordings can take about a third of the room that they could before.
+
 ## 1.98.0
 
 Your play now teaches the plan: the companion addon records where an evening goes.

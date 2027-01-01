@@ -1,10 +1,13 @@
 -- ledger.mobs aggregates creature/difference/area XP. ledger.samples stores sums
 -- over at most 20 single-target fights per map, player level and level difference.
--- ledger.quests is a FIFO of actual hand-ins. Only full observations inform planning.
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local deaths, lines, formats = {}, {}, {}
 local target, fight, pause
+-- A death, the party's credit for it and its line in the chat come within this many seconds of each other, in any order.
+local SAME_KILL = 1.5
+-- So long after a death its corpse can still be looted to show that the kill was ours.
+local LOOTED = 10
 
 local function creature(value)
     local s = Str(value)
@@ -87,7 +90,7 @@ local function finish()
     target=nil
     if not f or f.n ~= 1 or f.multiple or not f.diff or not f.context.area or L.blocked then return end
     local c = f.context
-    local s = L.Bucket(L.data.samples,c.map..":"..c.level..":"..f.diff,1500)
+    local s = L.Bucket(L.data.samples,c.map..":"..c.level..":"..f.diff,L.LIMITS.samples)
     if not s.n then
         s.map,s.level,s.diff,s.n,s.seconds,s.wait,s.gaps=c.map,c.level,f.diff,0,0,0,0
     end
@@ -109,7 +112,7 @@ end
 local function matchLine(d)
     if d.paid then return end
     for i,line in ipairs(lines) do
-        if L.last-line.t<=1.5 and (not line.unnamed or d.party or d.paired) then
+        if L.last-line.t<=SAME_KILL and (not line.unnamed or d.party or d.paired) then
             attach(d,table.remove(lines,i))
             return
         end
@@ -121,7 +124,7 @@ local function count(d)
     if d.pending then L.Add(nil,"uncertain",-1,d.context) d.pending=nil end
     local c, t = d.context,d.target
     local diff = t and t.id==d.id and t.level and t.level>0 and t.level-c.level or nil
-    local m = L.Bucket(L.data.mobs,c.key..":"..d.id..":"..(diff or "?"),3000)
+    local m = L.Bucket(L.data.mobs,c.key..":"..d.id..":"..(diff or "?"),L.LIMITS.mobs)
     if not m.n then
         m.n,m.xp,m.rest,m.group = 0,0,0,0
         m.id,m.map,m.part,m.level,m.diff=d.id,c.map,c.area.part,c.level,diff
@@ -140,7 +143,7 @@ local function death(party, first, second)
     local d
     for i=#deaths,1,-1 do
         local old=deaths[i]
-        if L.last-old.t>1.5 then break end
+        if L.last-old.t>SAME_KILL then break end
         if old.id==id and old.party~=party and not old.paired then
             d=old
             d.paired=true
@@ -156,7 +159,7 @@ local function death(party, first, second)
     -- can kill another of the same kind while we are still fighting ours.
     -- PARTY_KILL also covers personal grey kills without an XP message.
     local recent=lines[#lines]
-    if party or (recent and not recent.unnamed and L.last-recent.t<=1.5) then
+    if party or (recent and not recent.unnamed and L.last-recent.t<=SAME_KILL) then
         count(d)
     elseif not d.mob and not d.pending then
         d.pending=true
@@ -170,7 +173,7 @@ function L.Confirm(id)
     local candidate
     for i=#deaths,1,-1 do
         local d=deaths[i]
-        if L.last-d.t>10 then break end
+        if L.last-d.t>LOOTED then break end
         if d.id==id and d.context.area==L.area then
             if d.mob or candidate then return end
             candidate=d
@@ -191,7 +194,7 @@ local function xp(msg)
     local fallback
     for i=#deaths,1,-1 do
         local d=deaths[i]
-        if L.last-d.t>1.5 then break end
+        if L.last-d.t>SAME_KILL then break end
         if not d.paid then
             if d.party or d.paired then attach(d,line) return end
             if not unnamed and not fallback then fallback=d end
@@ -211,162 +214,9 @@ L.On("UNIT_DIED",function(...) death(false,...) end)
 L.On("PARTY_KILL",function(...) death(true,...) end)
 L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
 
-local mark, killed = 0,0
-local function reset() mark,killed=L.play,L.kills end
--- A reload continues one evening. A fresh login starts new counters
--- but still owes the next advancing quest the interval since last progress.
-function L.Suspend()
-    local pending = {play=L.play,kills=L.kills,looted=L.looted,mark=mark,
-                     killed=killed,quests={}}
-    -- At the limit, prefer observations that can still be used for planning.
-    for _,q in pairs(L.active) do
-        if not q.tracked then A.Append(pending.quests,q,40) end
-    end
-    for _,q in pairs(L.active) do
-        if q.tracked then A.Append(pending.quests,q,40) end
-    end
-    L.data.session.pending=pending
-end
-
-function L.Resume(p, continuing)
-    if not p then return end
-    if continuing then
-        L.play,L.kills,L.looted=p.play,p.kills,p.looted
-        mark,killed=p.mark,p.killed
-    else
-        -- Move the baselines back by the unassigned play, never by wall time.
-        mark,killed=L.play-(p.play-p.mark),L.kills-(p.kills-p.killed)
-    end
-    L.active={}
-    for _,q in ipairs(p.quests) do
-        if not continuing then
-            q.start=q.start and L.play-(p.play-q.start)
-            q.first=q.first and L.kills-(p.kills-q.first)
-            q.lastLoot,q.firstLoot=0,0
-        end
-        L.active[q.id]=q
-    end
-end
-
-local function active(id)
-    if not L.active[id] then L.active[id]={id=id,seconds=0,kills=0,looted=0,hits=0} end
-    return L.active[id]
-end
-local function split(moved)
-    local n = #moved
-    if n==0 then return end
-    for _,q in ipairs(moved) do
-        q.seconds=q.seconds+(L.play-math.max(mark,q.start or 0))/n
-        q.kills=q.kills+(L.kills-math.max(killed,q.first or 0))/n
-    end
-    reset()
-end
-
--- Item objectives can stay in the log for days. Count attempts only for
--- creature types observed dropping that quest's item. Keep names in memory
--- only, long enough to match the delayed objective scan.
-local corpses={}
-local function known(q,id)
-    if q.sources then
-        for _,v in ipairs(q.sources) do if v==id then return true end end
-    end
-end
-
-function L.ObserveCorpse(id,items)
-    L.looted=L.looted+1
-    A.Append(corpses,{index=L.looted,id=id,items=items,t=L.last},64)
-    for _,q in pairs(L.active) do
-        if known(q,id) then q.looted=q.looted+1 end
-    end
-end
-
-local function matches(q,text,items)
-    if not items then return false end
-    for _,item in pairs(items) do
-        if item.quest and item.quest>0 then
-            if item.quest==q.id then return true end
-        elseif text and item.name and text:find(item.name,1,true) then
-            return true
-        end
-    end
-    return false
-end
-
-local function drops(q,text,delta,credited)
-    for i=#corpses,1,-1 do
-        local c=corpses[i]
-        if c.index<=(q.lastLoot or 0) or L.last-c.t>10 then break end
-        if not credited[c.index] and matches(q,text,c.items) then
-            if not known(q,c.id) then
-                q.sources=q.sources or {}
-                if #q.sources>=16 then return end
-                A.Append(q.sources,c.id,16)
-                -- Include previous misses of this kind since acceptance.
-                for _,prior in ipairs(corpses) do
-                    if prior.id==c.id and prior.index>(q.firstLoot or 0) then
-                        q.looted=q.looted+1
-                    end
-                end
-            end
-            -- A stack of several quest items is one successful corpse.
-            q.hits=q.hits+1
-            credited[c.index]=true
-            delta=delta-1
-            if delta<=0 then break end
-        end
-    end
-end
-
--- Called by the existing scan, before it publishes the new objective counts.
-function A.Progress(before, counts, seen)
-    if not L.data then return end
-    L.Book()
-    local moved={}
-    for id,rows in pairs(counts) do
-        local q=active(id)
-        local advanced,credited=false,nil
-        for i,r in ipairs(rows) do
-            local old=before[id] and before[id][i]
-            -- Older clients expose only localised objective text.
-            local have=Num(r.have)
-            local prior=old and Num(old.have)
-            local delta=have and have-(prior or (q.start and 0 or have)) or 0
-            if delta>0 then advanced=true end
-            if r.kind=="item" and delta>0 then
-                credited=credited or {}
-                drops(q,Str(r.text),delta,credited)
-            end
-        end
-        if credited then q.lastLoot=L.looted end
-        if advanced then moved[#moved+1]=q end
-    end
-    split(moved)
-end
-
-L.On("QUEST_ACCEPTED",function(a,b)
-    local id=Num(b) or Num(a)
-    if not id then return end
-    local q=active(id)
-    q.tracked=true
-    q.start,q.first,q.lastLoot,q.firstLoot=L.play,L.kills,L.looted,L.looted
-end)
-L.On("QUEST_REMOVED",function(id)
-    if Num(id) then L.active[id]=nil end
-end)
-L.On("QUEST_TURNED_IN",function(id,amount,coins)
-    if not Num(id) then return end
+-- A hand-in says its XP in the chat too. It isn't the XP of a kill.
+function L.ForgetLine(amount)
     for i=#lines,1,-1 do
-        if lines[i].unnamed and lines[i].xp==Num(amount) then table.remove(lines,i) break end
+        if lines[i].unnamed and lines[i].xp==amount then table.remove(lines,i) return end
     end
-    L.Tag("quest",Num(amount))
-    if L.Reward then L.Reward(Num(coins)) end
-    local q=active(id)
-    split({q})
-    -- A scan alone cannot prove we saw acceptance, including old saves.
-    q.complete,q.tracked=q.tracked,nil
-    q.level,q.at,q.xp=L.level,Num(Safe(time)),Num(amount)
-    q.start,q.first,q.item,q.lastLoot=nil,nil,nil,nil
-    q.sources,q.firstLoot=nil,nil
-    A.Append(L.data.quests,q,2000)
-    L.active[id]=nil
-end)
+end

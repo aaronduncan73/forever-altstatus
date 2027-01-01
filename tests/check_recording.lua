@@ -6,6 +6,7 @@ local clock,xp,maximum,balance=0,90,100,1000
 local holding,qty,quality,quest=3,2,1,false
 local instance,away,group="none",false,false
 local hidden={}
+local files={"Storage","ForeverAltStatus","Ledger","Encounters","QuestTimes","Rewards"}
 function issecretvalue(v) return v==hidden end
 function CreateFrame()
     local f={events={}}
@@ -50,7 +51,7 @@ COMBATLOG_XPGAIN_EXHAUSTION1_GROUP="%2$d XP, %1$s (%3$s, %4$s) +%5$d"
 local old={price=21,stack=1,seen=1}
 ForeverAltStatusDB={v=1,chars={Ada={played=900}},vendor={[1]=old},quotes={[1]={
     a=old,b={price=10,stack=2},c={price=40,stack=1},d={price=30,stack=1}}}}
-for _,file in ipairs({"Storage","ForeverAltStatus","Ledger","Encounters","Rewards"}) do
+for _,file in ipairs(files) do
     assert(loadfile(folder..file..".lua"))("ForeverAltStatus",ns)
 end
 local L=ns.Ledger
@@ -58,7 +59,7 @@ local function event(name,...) L.Book() ns.Run(name,L.events[name],...) end
 send("PLAYER_LOGIN")
 send("PLAYER_ENTERING_WORLD",true,false)
 local db=ForeverAltStatusDB
-assert(db.v==2 and db.game=="1.60.100" and db.chars.Ada.played==900 and db.addon=="1.21.0")
+assert(db.v==2 and db.game=="1.60.100" and db.chars.Ada.played==900 and db.addon=="1.22.0")
 assert(not db.quotes[1].c and db.quotes[1].d and db.vendor[1]==old)
 ns.Upgrade(db)
 assert(db.quotes[1].a==old)
@@ -173,9 +174,16 @@ assert(r.money.loot==50 and L.area.money.loot==50)
 -- Walking away without MAIL_CLOSED must end both service time and transfer attribution.
 clock=clock+3 event("MAIL_SHOW") coins(-10)
 send("PLAYER_STARTED_MOVING")
-coins(24)
+clock=clock+3 coins(24)
 clock=clock+1.1 send("CHAT_MSG_MONEY")
 assert(not L.windows.MAIL and r.money.mail==190 and r.money.loot==74)
+send("PLAYER_STOPPED_MOVING")
+-- A step beside the mailbox ends nothing: gold that is taken after it is still mail.
+event("MAIL_SHOW") send("PLAYER_STARTED_MOVING")
+clock=clock+1 send("PLAYER_STOPPED_MOVING")
+clock=clock+20 coins(500)
+assert(L.windows.MAIL and r.money.mail==690 and r.money.other==0)
+coins(-500) event("MAIL_CLOSED")
 -- Bare XP chat can be a quest, even with a nearby death and the bar changing first.
 clock=clock+4
 send("UNIT_DIED",88)
@@ -277,14 +285,14 @@ local function relog()
     local evening=L.data.session
     -- Recreate the addon so none of its local counters survives logout.
     frames,ns={},{}
-    for _,file in ipairs({"Storage","ForeverAltStatus","Ledger","Encounters","Rewards"}) do
+    for _,file in ipairs(files) do
         assert(loadfile(folder..file..".lua"))("ForeverAltStatus",ns)
     end
     L=ns.Ledger
     clock=clock+86400
     L.events.PLAYER_LOGIN()
     event("PLAYER_ENTERING_WORLD",true,false)
-    assert(L.data.session~=evening and not next(L.current.s))
+    assert(L.data.session~=evening and not (L.current and next(L.current.s)))
 end
 event("QUEST_ACCEPTED",30)
 clock=clock+1200 L.Book()
@@ -306,7 +314,8 @@ local saved=history[#history]
 assert(saved.seconds==1240,"expected 1240, got "..saved.seconds)
 assert(saved.complete and saved.kills==2 and saved.hits==1 and saved.looted==2)
 clock=clock+3 event("QUEST_TURNED_IN",31,0,0)
-assert(history[#history].seconds==93 and history[#history].complete)
+-- Both were handed in at one stop, so each gets half of the 40 seconds there.
+assert(history[#history].seconds==113 and history[#history].complete and saved.seconds==1220)
 clock=clock+3 event("QUEST_TURNED_IN",32,0,0)
 assert(not history[#history].complete)
 assert(L.play==46 and L.kills==0)
@@ -350,6 +359,111 @@ clock=clock+100 relog()
 clock=clock+40 relog()
 clock=clock+10 event("QUEST_TURNED_IN",36,0,0)
 assert(history[#history].seconds==150 and L.play==10)
+
+-- Who gets a stretch of play: a quest taken on the way leaves the earlier part to an older one.
+local function given(...)
+    local sum,out=0,{}
+    for i,id in ipairs({...}) do
+        for n=#history,1,-1 do if history[n].id==id then out[i]=history[n].seconds break end end
+        sum=sum+out[i]
+    end
+    return sum,out
+end
+local function wait(n) clock=clock+n L.Book() end
+relog()
+event("QUEST_ACCEPTED",40) wait(900)
+event("QUEST_ACCEPTED",41) wait(60)
+ns.Progress({}, {[41]=progress}, {})
+wait(60)
+event("QUEST_TURNED_IN",40,0,0)
+event("QUEST_TURNED_IN",41,0,0)
+local sum,got=given(40,41)
+assert(sum==1020 and got[1]==930 and got[2]==90,got[1].." and "..got[2])
+-- The same over a reload and two evenings. Nothing is counted twice and nothing is lost.
+event("QUEST_ACCEPTED",42) wait(100)
+event("QUEST_ACCEPTED",43) wait(20)
+relog()
+wait(30) ns.Progress({}, {[43]=progress}, {})
+event("PLAYER_LOGOUT")
+L.events.PLAYER_LOGIN()
+event("PLAYER_ENTERING_WORLD",false,true)
+relog()
+wait(40) event("QUEST_TURNED_IN",42,0,0)
+wait(61) event("QUEST_TURNED_IN",43,0,0)
+sum,got=given(42,43)
+assert(sum==251 and got[1]==140 and got[2]==111,got[1].." and "..got[2])
+-- Three hand-ins at one stop share the walk there, and a quest taken there has no part in it.
+event("QUEST_ACCEPTED",44) event("QUEST_ACCEPTED",45) event("QUEST_ACCEPTED",46)
+wait(300)
+event("QUEST_TURNED_IN",44,0,0) wait(5)
+event("QUEST_ACCEPTED",47) wait(5)
+event("QUEST_TURNED_IN",45,0,0) event("QUEST_TURNED_IN",47,0,0)
+event("QUEST_TURNED_IN",46,0,0)
+sum,got=given(44,45,46,47)
+assert(math.abs(sum-310)<1e-6 and math.abs(got[1]-100)<1e-6 and math.abs(got[2]-got[3])<1e-6 and got[4]<=5)
+-- A quest that is handed in elsewhere a minute later has its own walk.
+event("QUEST_ACCEPTED",48) event("QUEST_ACCEPTED",49) wait(200)
+event("QUEST_TURNED_IN",48,0,0) wait(61) event("QUEST_TURNED_IN",49,0,0)
+sum,got=given(48,49)
+assert(got[1]==200 and got[2]==61)
+-- Any order of events: while a followed quest is open, every second of play goes to one of the quests. Each logout rounds.
+math.randomseed(7)
+for _=1,60 do
+    relog()
+    while history[1] do table.remove(history) end
+    local open,nextId={},200
+    local played=0
+    event("QUEST_ACCEPTED",199)
+    for _=1,40 do
+        local n=math.random(0,90) wait(n) played=played+n
+        local what=math.random(5)
+        if what<=2 then event("QUEST_ACCEPTED",nextId) open[#open+1]=nextId nextId=nextId+1
+        elseif what<=4 and open[1] then ns.Progress({}, {[open[math.random(#open)]]=progress}, {})
+        elseif open[1] then event("QUEST_TURNED_IN",table.remove(open,math.random(#open)),0,0) end
+        if math.random(12)==1 then relog() end
+    end
+    while open[1] do event("QUEST_TURNED_IN",table.remove(open),0,0) end
+    event("QUEST_TURNED_IN",199,0,0)
+    local total=0
+    for i=1,#history do
+        total=total+history[i].seconds
+        assert(history[i].seconds>=-1e-6 and history[i].complete)
+    end
+    assert(math.abs(total-played)<0.5,total.." of "..played)
+end
+
+-- The last session of five minutes stays beside a shorter visit, and goes when a longer one takes its place.
+relog() wait(400) relog()
+local long=L.data.kept
+assert(long and long.start==L.data.session.start-86400-400)
+wait(44) relog()
+assert(L.data.kept==long and L.data.session~=long)
+-- A break doesn't make a visit longer.
+away=true send("PLAYER_FLAGS_CHANGED","player") wait(900)
+away=false send("PLAYER_FLAGS_CHANGED","player") wait(10)
+event("PLAYER_LOGOUT")
+assert(L.data.kept==long)
+L.events.PLAYER_LOGIN() event("PLAYER_ENTERING_WORLD",false,true)
+wait(400) event("PLAYER_LOGOUT")
+assert(not L.data.kept)
+-- The saved file has no long fractions.
+wait(1/3) event("PLAYER_LOGOUT")
+for _,seconds in pairs(L.current.s) do assert(#tostring(seconds)<9) end
+
+-- Right after a login the game can have no name for the place. What comes before it belongs to the place as well.
+local function named(name) GetRealZoneText=function() return name end end
+named("") relog()
+assert(not next(L.data.session.rows))
+clock=clock+2 L.Book()
+named("Vale") wait(1)
+local only,row=next(L.data.session.rows)
+assert(row.zone=="Vale" and row.s.still==3 and not next(L.data.session.rows,only))
+-- It may take longer, without any event for it. The row gets its name all the same.
+named("") relog() wait(6)
+only,row=next(L.data.session.rows)
+assert(row.zone=="Unknown" and row.s.still==6)
+named("Vale") wait(5)
+assert(row.zone=="Vale" and row.s.still==11 and not next(L.data.session.rows,only))
 
 local earlier={}
 for id=100,149 do earlier[id]=progress end

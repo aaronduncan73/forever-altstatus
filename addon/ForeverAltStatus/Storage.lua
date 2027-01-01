@@ -5,7 +5,7 @@ local _, A = ...
 local raw = pcall
 local hidden = issecretvalue or function() return false end
 local current, measured, calls = "general", 0, 0
-local version, migrated = "1.21.0", nil
+local version, migrated = "1.22.0", nil
 
 local function stamp()
     local ok, t = raw(time)

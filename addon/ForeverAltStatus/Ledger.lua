@@ -1,5 +1,6 @@
 -- chars[who].ledger = { rows (lifetime per map/level), session = { start, at, rows },
---   areas (per map/level/subzone), quests, mobs, samples, zones (see Encounters and Rewards) }.
+--   kept = the last session of KEEP or longer, only while `session` is shorter than that,
+--   areas (per map/level/subzone), quests (QuestTimes), mobs, samples (Encounters), zones (Rewards) }.
 -- Rows carry seconds by state (s), XP by origin (xp), kills, deaths and signed copper (money).
 -- rest and group are included in kill XP. Only session rows survive a UI reload as this evening.
 local _, A = ...
@@ -8,6 +9,14 @@ local L = { events={}, windows={}, gains={}, tags={}, active={}, flags={} }
 A.Ledger = L
 local frame = CreateFrame("Frame")
 local counts = setmetatable({}, {__mode="k"})
+
+-- The most rows of each list. The game reads all of them at every login, so they stay well under a megabyte for a
+-- character. The row that was touched longest ago makes room.
+L.LIMITS = { rows=600, areas=600, mobs=1000, samples=500, quests=1000, zones=80, items=120, parts=24 }
+local KEEP = 300                    -- a shorter visit doesn't replace the last session, in seconds without breaks
+local WALKED = 3                    -- a mailbox is out of reach after walking this long
+local NAMED = 5                     -- how long the game may take to name the place after a login
+
 local function now() return Num(Safe(time)) or 0 end
 function L.Clock() return Num(Safe(GetTime)) or L.last or 0 end
 
@@ -19,7 +28,7 @@ function L.Bucket(t, key, limit)
             n = 0
             for _ in pairs(t) do n = n + 1 end
         end
-        if n >= limit then
+        while n >= limit do
             local oldest, at
             for k,row in pairs(t) do
                 if not at or row.at < at then oldest, at = k, row.at end
@@ -37,9 +46,10 @@ end
 local function row(rows, key, limit)
     local r = L.Bucket(rows, key, limit)
     if not r.s then
-        r.level, r.map, r.zone = L.level, L.map, L.zone
+        r.level, r.map = L.level, L.map
         r.s, r.xp, r.money = {}, {}, {}
     end
+    if L.named or not r.zone then r.zone = L.zone end
     return r
 end
 
@@ -48,14 +58,22 @@ local function place()
     kind = Str(kind)
     L.blocked = kind == "raid" or kind == "pvp" or kind == "arena" or Safe(IsInRaid) == true
     L.map = Num(Safe(C_Map and C_Map.GetBestMapForUnit, "player")) or 0
-    L.zone = Str(Safe(GetRealZoneText)) or "Unknown"
+    local zone = Str(Safe(GetRealZoneText))
+    L.named, L.zone = zone ~= nil, zone or "Unknown"
+    L.asked = L.Clock()
+    -- Right after a login the game may not know yet. Book nothing until it does, or NAMED seconds have gone by.
+    if not L.named and L.since and L.asked-L.since<NAMED then
+        L.current, L.total, L.area = nil, nil, nil
+        return
+    end
+    L.since = nil
     L.part = Str(Safe(GetSubZoneText)) or L.zone
     local key = L.map .. ":" .. L.level
     L.key = key .. ":" .. L.part
-    L.total = row(L.data.rows, key, 1500)
-    L.current = row(L.data.session.rows, key, 1500)
+    L.total = row(L.data.rows, key, L.LIMITS.rows)
+    L.current = row(L.data.session.rows, key, L.LIMITS.rows)
     if L.blocked then L.area = nil return end
-    L.area = row(L.data.areas, L.key, 1500)
+    L.area = row(L.data.areas, L.key, L.LIMITS.areas)
     L.area.part = L.part
 end
 
@@ -89,12 +107,19 @@ end
 function L.Book()
     local t = L.Clock()
     if t==L.last then return end
+    if not L.named and (L.since or t-L.asked>=NAMED) then
+        place()
+        if L.since then return end
+    end
     -- Control events can precede the taxi flag change in either direction.
     -- Recheck before charging the first non-zero interval after the event.
     if L.checkTaxi then
         L.flags.flight = Safe(UnitOnTaxi,"player")
         L.checkTaxi = nil
     end
+    -- MAIL_SHOW sometimes has no MAIL_CLOSED. Don't charge the rest of the evening to the mailbox after walking away,
+    -- but a step beside it ends nothing.
+    if L.flags.moving and L.windows.MAIL and t-L.moved>=WALKED then L.windows.MAIL=nil end
     local dt, state = t-L.last, mode()
     L.last = t
     if dt<=0 then return end
@@ -175,6 +200,24 @@ local function hearth()
     end
 end
 
+local function lasted(session)
+    local seconds = 0
+    for _,r in pairs(session.rows or {}) do
+        for state,n in pairs(r.s or {}) do
+            if state ~= "away" then seconds = seconds + n end
+        end
+    end
+    return seconds >= KEEP
+end
+
+-- The clock gives fractions with many digits, and the file is text. Hundredths are plenty.
+local function round(t)
+    for k,v in pairs(t) do
+        if type(v) == "table" then round(v)
+        elseif type(v) == "number" and v%1 ~= 0 then t[k] = math.floor(v*100+0.5)/100 end
+    end
+end
+
 local function login()
     local c = A.Me()
     if not c or not c.level or A.DB().v ~= 2 then return end
@@ -182,11 +225,13 @@ local function login()
     L.data, L.level, L.last = c.ledger, c.level, L.Clock()
     L.play,L.kills,L.looted = 0,0,0
     L.previous = L.data.session
+    if L.previous and lasted(L.previous) then L.data.kept = L.previous end
     L.data.session = {start=now(),at=now(),rows={}}
     L.flags.away = Safe(UnitIsAFK,"player")
     L.flags.flight = Safe(UnitOnTaxi,"player")
     L.flags.dead = Safe(UnitIsDeadOrGhost,"player")
     L.flags.fight = Safe(UnitAffectingCombat,"player")
+    L.since = L.last
     place()
     bar()
     hearth()
@@ -239,10 +284,8 @@ L.On("UPDATE_EXHAUSTION",function()
     if pool and (not L.pool or pool>L.pool) then L.pool=pool end
 end)
 L.On("PLAYER_STARTED_MOVING",function()
+    if not L.flags.moving then L.moved=L.last end
     L.flags.moving=true
-    -- MAIL_SHOW sometimes has no MAIL_CLOSED. Do not charge the rest of
-    -- the evening to the mailbox after walking away.
-    L.windows.MAIL=nil
 end)
 L.On("PLAYER_STOPPED_MOVING",function() L.flags.moving=false end)
 L.On("PLAYER_FLAGS_CHANGED",function() L.flags.away=Safe(UnitIsAFK,"player") end)
@@ -272,6 +315,8 @@ L.On("PLAYER_LOGOUT",function()
     if L.Flush then L.Flush() end
     if L.Suspend then L.Suspend() end
     L.data.session.at=now()
+    if lasted(L.data.session) then L.data.kept=nil end
+    round(L.data)
 end)
 
 function L.Report()

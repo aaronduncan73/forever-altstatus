@@ -255,10 +255,15 @@ def _items(zones):
                     yield dict(map=zone, id=item, part=_text(part), amounts=amounts)
 
 
+def _session(row):
+    row = row if isinstance(row, dict) else {}
+    return dict(rows=list(_times(row.get("rows"))), **_metrics(row, "start at ms calls killMs killCalls"))
+
+
 def _ledger(data):
-    last = data.get("session")
-    last = last if isinstance(last, dict) else {}
-    return dict(session=dict(rows=list(_times(last.get("rows"))), **_metrics(last, "start at ms calls killMs killCalls")),
+    """`session` is the last one worth showing. From 1.22.0 the addon keeps it beside a short visit, which is then `visit`."""
+    last, kept = _session(data.get("session")), _session(data.get("kept"))
+    return dict(session=kept if kept["rows"] else last, visit=last if kept["rows"] else _session(None),
                 rows=list(_times(data.get("rows"))), areas=list(_times(data.get("areas"))),
                 mobs=list(_combat(data.get("mobs"), 3000)), samples=list(_combat(data.get("samples"), 1500, True)),
                 quests=list(_handins(data.get("quests"))), items=list(_items(data.get("zones"))),

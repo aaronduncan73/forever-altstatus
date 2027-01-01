@@ -144,7 +144,7 @@ def _companion():
     vendor = {2320: {"name": "Coarse Thread", "price": 10, "stack": 1, "seen": NOW, "vendor": "Tharynn",
                      "zone": "Elwynn Forest"}}
     trainers = {"Tailoring": {"Simple Kilt": {"seen": NOW, "item": 10047, "skill": 50, "cost": 200}}}
-    return {"v": 2, "addon": "1.21.0", "game": "1.60", "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor, "trainers": trainers,
+    return {"v": 2, "addon": "1.22.0", "game": "1.60", "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor, "trainers": trainers,
             "items": {item: "%d:%s" % (quality, name) for item, (name, quality, _lines) in ITEMS.items()},
             "factions": {469: {"name": "Alliance"}, **{faction: {"name": name, "under": 469} for faction, name in (
                 (72, "Stormwind"), (47, "Ironforge"), (54, "Gnomeregan Exiles"))}}}
