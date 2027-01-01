@@ -23,6 +23,14 @@ class Recordings(unittest.TestCase):
         self.assertIn("180 XP", report)
         self.assertIn("Vale", report)
 
+    def test_brief_activities_and_singular_counts(self):
+        row = sample()["session"]["rows"]["7:12"]
+        row.update(s=dict(still=800, flight=196, dead=4), kills=1, deaths=1)
+        report = "".join(p[0] for p in session.details({"rows": [row]}))
+        self.assertIn("<1% dead (0m 04s)", report)
+        self.assertIn("20% flying (3m 16s)", report)
+        self.assertIn("1 kill · 1 death\n", report)
+
     def test_old_release_and_invalid_rows(self):
         self.assertEqual(companion.recordings({"v": 1})["ledgers"], {})
         data = sample()

@@ -250,4 +250,25 @@ assert(L.data.session==previous and not previous.pending)
 clock=clock+5
 event("QUEST_TURNED_IN",9,0,0)
 assert(L.data.quests[5].seconds==15)
+
+-- Control notifications can see the old taxi flag in both directions.
+-- The fare can arrive in the same frame. Neither flight nor training
+-- should contribute to elapsed quest time.
+local aboard=false
+function UnitOnTaxi() return aboard end
+local travel=L.current.s
+local play=L.play
+send("PLAYER_CONTROL_LOST")
+aboard=true coins(-30)
+clock=clock+6 send("ZONE_CHANGED")
+clock=clock+14 send("PLAYER_CONTROL_GAINED")
+aboard=false
+clock=clock+3 send("TRAINER_SHOW")
+clock=clock+7 send("TRAINER_CLOSED")
+assert(travel.flight==20 and L.play==play+3)
+-- Losing control alone (e.g. a stun) is not evidence of a flight.
+send("PLAYER_CONTROL_LOST")
+clock=clock+4 send("PLAYER_CONTROL_GAINED")
+clock=clock+1 L.Book()
+assert(travel.flight==20 and L.play==play+8)
 print("Recording, isolation, migration, timing, receipts and diagnostics passed.")

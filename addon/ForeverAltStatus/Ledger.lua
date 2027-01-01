@@ -89,6 +89,12 @@ end
 function L.Book()
     local t = L.Clock()
     if t==L.last then return end
+    -- Control events can precede the taxi flag change in either direction.
+    -- Recheck before charging the first non-zero interval after the event.
+    if L.checkTaxi then
+        L.flags.flight = Safe(UnitOnTaxi,"player")
+        L.checkTaxi = nil
+    end
     local dt, state = t-L.last, mode()
     L.last = t
     if dt<=0 then return end
@@ -239,9 +245,12 @@ L.On("PLAYER_STARTED_MOVING",function()
 end)
 L.On("PLAYER_STOPPED_MOVING",function() L.flags.moving=false end)
 L.On("PLAYER_FLAGS_CHANGED",function() L.flags.away=Safe(UnitIsAFK,"player") end)
-local function taxi() L.flags.flight=Safe(UnitOnTaxi,"player") end
-L.On("PLAYER_CONTROL_LOST",taxi)
-L.On("PLAYER_CONTROL_GAINED",taxi)
+local function taxi(expected)
+    L.flags.flight = Safe(UnitOnTaxi,"player")
+    L.checkTaxi = (L.flags.flight == true) ~= expected
+end
+L.On("PLAYER_CONTROL_LOST",function() taxi(true) end)
+L.On("PLAYER_CONTROL_GAINED",function() taxi(false) end)
 L.On("PLAYER_DEAD",function()
     if not L.flags.dead then L.Add(nil,"deaths",1) end
     L.flags.dead=true

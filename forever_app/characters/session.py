@@ -15,6 +15,13 @@ def coin(amount):
     return ("−" if amount < 0 else "") + (theme.money(abs(int(amount))) if amount else "0c")
 
 
+def _activity(key, label, seconds, active):
+    share = seconds / active
+    percent = "<1%" if share < 0.01 else f"{share:.0%}"
+    elapsed = f" ({duration(seconds)})" if key in ("flight", "dead") else ""
+    return f"{percent} {label}{elapsed}"
+
+
 def details(session):
     rows = session["rows"]
     states, xp, money = Counter(), Counter(), Counter()
@@ -28,9 +35,12 @@ def details(session):
     labels = dict(fight="fighting", way="travelling", still="standing", town="at services",
                   flight="flying", dead="dead")
     if active:
-        yield " · ".join(f"{states[k]/active:.0%} {v}" for k, v in labels.items() if states[k]) + "\n", ""
+        yield " · ".join(_activity(k, v, states[k], active) for k, v in labels.items() if states[k]) + "\n", ""
     total = xp["kill"] + xp["quest"] + xp["other"]
-    yield f"\n{total:,} XP · {sum(r.get('kills', 0) for r in rows)} kills · {sum(r.get('deaths', 0) for r in rows)} deaths\n", "sub"
+    kills = sum(r.get("kills", 0) for r in rows)
+    deaths = sum(r.get("deaths", 0) for r in rows)
+    counts = f"{kills} {'kill' if kills == 1 else 'kills'} · {deaths} {'death' if deaths == 1 else 'deaths'}"
+    yield f"\n{total:,} XP · {counts}\n", "sub"
     yield f"Quests {xp['quest']:,} · Kills {xp['kill']:,} · Other {xp['other']:,}\n", ""
     yield f"Included in kills · Rested {xp['rest']:,} · Group {xp['group']:,}\n", "dim"
     transfers = money.pop("mail", 0) + money.pop("auction", 0)
