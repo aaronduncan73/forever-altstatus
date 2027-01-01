@@ -104,7 +104,10 @@ corroborating party kill, since quest hand-ins can produce the same message. The
 fights. A death with the same creature ID as the target can be another spawn.
 Credit requires a party kill, matching kill XP, or an unambiguous solo loot confirmation.
 Unresolved deaths stay separate. `quests` has the last 2,000 hand-ins.
-The time between progress observations is shared between advancing quests. No pause while offline is charged.
+The time between progress observations is shared between advancing quests.
+For an item objective, only a matching item or quest ID and observed progress establish a
+creature as a drop source. Up to 16 source IDs per open quest survive a reload. The last 64
+corpse observations stay in memory to include earlier misses. Unmatched sources remain unknown. No pause while offline is charged.
 For four or more measured times the planner uses the median of the faster half, rounded down to a whole sample count.
 Only the existing quest timing format is shared.
 

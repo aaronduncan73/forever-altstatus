@@ -211,6 +211,20 @@ xp,pool=xp+36,pool-36
 send("PLAYER_XP_UPDATE","player")
 actions.CALM()
 assert(L.current.xp.rest==18 and L.current.xp.kill==136)
+-- Other open item quests must not inherit every corpse in this session.
+event("QUEST_ACCEPTED",17)
+event("QUEST_ACCEPTED",18)
+local function goal(n,name) return {kind="item",text=n.."/8 "..name,have=n} end
+local start={[17]={goal(0,"Tusk"),goal(0,"Hide")},[18]={goal(0,"Feather")}}
+local nextStep={[17]={goal(2,"Tusk"),goal(1,"Hide")},[18]=start[18]}
+L.ObserveCorpse(101,nil)
+L.ObserveCorpse(101,{{name="Hide"}})
+L.ObserveCorpse(102,{{name="Tusk"}})
+L.ObserveCorpse(103,nil)
+ns.Progress(start,nextStep,{})
+L.ObserveCorpse(101,nil)
+assert(L.active[17].looted==4 and L.active[17].hits==2)
+assert(L.active[18].looted==0 and L.active[18].hits==0)
 assert(not db.errors,db.errors and db.errors[1].message)
 ns.Run("test",error,"invented")
 ns.Run("test",error,"again")

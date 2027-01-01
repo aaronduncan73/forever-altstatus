@@ -211,13 +211,13 @@ L.On("UNIT_DIED",function(...) death(false,...) end)
 L.On("PARTY_KILL",function(...) death(true,...) end)
 L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
 
-local mark, killed, looted = 0,0,0
-local function reset() mark,killed,looted=L.play,L.kills,L.looted end
+local mark, killed = 0,0
+local function reset() mark,killed=L.play,L.kills end
 -- Carry progress through /reload without charging time spent offline. A fresh
 -- login starts a new session and ignores the previous snapshot.
 function L.Suspend()
     local pending = {play=L.play,kills=L.kills,looted=L.looted,mark=mark,
-                     killed=killed,previousLoot=looted,quests={}}
+                     killed=killed,quests={}}
     for _,q in pairs(L.active) do A.Append(pending.quests,q,40) end
     L.data.session.pending=pending
 end
@@ -225,7 +225,7 @@ end
 function L.Resume(p)
     if not p then return end
     L.play,L.kills,L.looted=p.play,p.kills,p.looted
-    mark,killed,looted=p.mark,p.killed,p.previousLoot
+    mark,killed=p.mark,p.killed
     L.active={}
     for _,q in ipairs(p.quests) do L.active[q.id]=q end
 end
@@ -244,6 +244,61 @@ local function split(moved)
     reset()
 end
 
+-- Item objectives can stay in the log for days. Count attempts only for
+-- creature types observed dropping that quest's item. Keep names in memory
+-- only, long enough to match the delayed objective scan.
+local corpses={}
+local function known(q,id)
+    if q.sources then
+        for _,v in ipairs(q.sources) do if v==id then return true end end
+    end
+end
+
+function L.ObserveCorpse(id,items)
+    L.looted=L.looted+1
+    A.Append(corpses,{index=L.looted,id=id,items=items,t=L.last},64)
+    for _,q in pairs(L.active) do
+        if known(q,id) then q.looted=q.looted+1 end
+    end
+end
+
+local function matches(q,text,items)
+    if not items then return false end
+    for _,item in pairs(items) do
+        if item.quest and item.quest>0 then
+            if item.quest==q.id then return true end
+        elseif text and item.name and text:find(item.name,1,true) then
+            return true
+        end
+    end
+    return false
+end
+
+local function drops(q,text,delta,credited)
+    for i=#corpses,1,-1 do
+        local c=corpses[i]
+        if c.index<=(q.lastLoot or 0) or L.last-c.t>10 then break end
+        if not credited[c.index] and matches(q,text,c.items) then
+            if not known(q,c.id) then
+                q.sources=q.sources or {}
+                if #q.sources>=16 then return end
+                A.Append(q.sources,c.id,16)
+                -- Include previous misses of this kind since acceptance.
+                for _,prior in ipairs(corpses) do
+                    if prior.id==c.id and prior.index>(q.firstLoot or 0) then
+                        q.looted=q.looted+1
+                    end
+                end
+            end
+            -- A stack of several quest items is one successful corpse.
+            q.hits=q.hits+1
+            credited[c.index]=true
+            delta=delta-1
+            if delta<=0 then break end
+        end
+    end
+end
+
 -- Called by the existing scan, before it publishes the new objective counts.
 function A.Progress(before, counts, seen)
     if not L.data then return end
@@ -251,7 +306,7 @@ function A.Progress(before, counts, seen)
     local moved={}
     for id,rows in pairs(counts) do
         local q=active(id)
-        local advanced,items=false,0
+        local advanced,credited=false,nil
         for i,r in ipairs(rows) do
             local old=before[id] and before[id][i]
             -- Older clients expose only localised objective text.
@@ -259,17 +314,12 @@ function A.Progress(before, counts, seen)
             local prior=old and Num(old.have)
             local delta=have and have-(prior or (q.start and 0 or have)) or 0
             if delta>0 then advanced=true end
-            if r.kind=="item" then
-                q.item=true
-                if delta>0 then items=items+delta end
+            if r.kind=="item" and delta>0 then
+                credited=credited or {}
+                drops(q,Str(r.text),delta,credited)
             end
         end
-        if q.item then
-            local tries=L.looted-(q.lastLoot or looted)
-            q.looted=q.looted+tries
-            q.hits=q.hits+math.min(tries,items)
-            q.lastLoot=L.looted
-        end
+        if credited then q.lastLoot=L.looted end
         if advanced then moved[#moved+1]=q end
     end
     split(moved)
@@ -279,7 +329,7 @@ L.On("QUEST_ACCEPTED",function(a,b)
     local id=Num(b) or Num(a)
     if not id then return end
     local q=active(id)
-    q.start,q.first,q.lastLoot=L.play,L.kills,L.looted
+    q.start,q.first,q.lastLoot,q.firstLoot=L.play,L.kills,L.looted,L.looted
 end)
 L.On("QUEST_REMOVED",function(id)
     if Num(id) then L.active[id]=nil end
@@ -295,6 +345,7 @@ L.On("QUEST_TURNED_IN",function(id,amount,coins)
     split({q})
     q.level,q.at,q.xp=L.level,Num(Safe(time)),Num(amount)
     q.start,q.first,q.item,q.lastLoot=nil,nil,nil,nil
+    q.sources,q.firstLoot=nil,nil
     A.Append(L.data.quests,q,2000)
     L.active[id]=nil
 end)

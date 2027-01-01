@@ -42,12 +42,18 @@ local function readSlot(i)
     local link=Str(Safe(GetLootSlotLink,i))
     local id=link and tonumber(link:match("item:(%d+)"))
     if not id or not GetLootSlotInfo then return end
-    local ok,_,_,qty,_,quality,_,quest,qid= A.Try(GetLootSlotInfo,i)
+    local ok,_,name,qty,_,quality,_,quest,qid= A.Try(GetLootSlotInfo,i)
     if not ok or not Num(qty) or qty<=0 or not Num(quality) then return end
     if (issecretvalue and (issecretvalue(quest) or issecretvalue(qid))) then return end
     local copper,class=price(id)
     local kind=loot.skill or (npc and "kill" or "other")
-    if quest or (Num(qid) or 0)>0 or class==12 then return end
+    if quest or (Num(qid) or 0)>0 or class==12 then
+        if npc then
+            loot.objectives=loot.objectives or {}
+            loot.objectives[i]={name=Str(name),quest=Num(qid)}
+        end
+        return
+    end
     loot.slots[i]={id=id,n=qty,quality=quality,copper=copper,kind=kind}
     if not loot.before[id] then loot.before[id]=held(id) end
 end
@@ -138,7 +144,7 @@ local function close()
     if not loot then return end
     if loot.creature then
         if loot.taken then L.Confirm(loot.creature) end
-        L.looted=L.looted+1
+        L.ObserveCorpse(loot.creature,loot.objectives)
     end
     if receipts(loot) then
         loot.closed=L.last
