@@ -131,7 +131,7 @@ window is available. Full schematic scans after crafting stay batched at 30 seco
 
 ### Dungeon runs
 
-Companion 1.23.0 records up to 100 party-instance visits per character in `ledger.runs`
+The companion records up to 100 party-instance visits per character in `ledger.runs`
 ([#66](https://github.com/aaronduncan73/forever-altstatus/issues/66)). It is a list, the oldest first:
 
 | Field | What it is |
