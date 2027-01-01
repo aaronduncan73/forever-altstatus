@@ -785,13 +785,13 @@ class ZoneXP:
     def zone_name(self, zone):
         return self.zones.get(zone) or "Zone %d" % zone
 
-    def pace(self, journeys):
+    def pace(self, journeys, recordings=None):
         """quest_pace() with this quest data: zones by name, quest
         categories (zone 0 or below) left out."""
         def zone_of(qid):
             q = self.info(qid)
             return self.zone_name(q["zone"]) if q and q["zone"] and q["zone"] > 0 else None
-        return experience.quest_pace(journeys, zone_of)
+        return experience.quest_pace(journeys, zone_of, recordings=recordings)
 
     def for_character(self, cls, race, level, into, done, above=3):
         """-> list of zones, most XP first: {zone, xp, levels, quests: [

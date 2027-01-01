@@ -22,7 +22,7 @@
 -- you open a profession trainer). It replaces the older VendorPrices addon.
 --
 -- Saved as ForeverAltStatusDB = {
---   v = 1,
+--   v = 2, addon, game, errors (Storage.lua), chars[who].ledger (Ledger.lua),
 --   legacy = { updated, who, achievements = { [id] = { name, points, done, date, criteria } }, explored },
 --   vendor = { [itemID] = { name, price (copper per purchase), stack, vendor, zone, seen } },
 --            (the cheapest quote below, kept here for older readers)
@@ -65,6 +65,8 @@
 -- /fas walk start | pause | resume | stop | discard   record a walk
 -- /fas 2678       what a vendor charges for one item ID
 
+local _, shared = ...
+local pcall = shared and shared.Try or pcall
 local frame = CreateFrame("Frame")
 local TS = C_TradeSkillUI
 local secret = issecretvalue or function() return false end
@@ -75,23 +77,24 @@ end
 
 -- A plain number or string the game gave us, or nil.
 local function Num(v)
-    if v == nil or secret(v) or type(v) ~= "number" then return nil end
+    if secret(v) or type(v) ~= "number" then return nil end
     return v
 end
 local function Str(v)
-    if v == nil or secret(v) or type(v) ~= "string" or v == "" then return nil end
+    if secret(v) or type(v) ~= "string" or v == "" then return nil end
     return v
 end
 
 local function DB()
     ForeverAltStatusDB = ForeverAltStatusDB or {}
     local db = ForeverAltStatusDB
-    db.v = 1
+    db.v = db.v or 1
     db.vendor = db.vendor or {}
     db.quotes = db.quotes or {}
     db.categories = db.categories or {}
     db.trainers = db.trainers or {}
     db.chars = db.chars or {}
+    if shared and shared.Upgrade then shared.Upgrade(db) end
     return db
 end
 
@@ -270,16 +273,48 @@ local function Reagents(s)
     return out
 end
 
-local function ScanRecipes()
+local function OpenProfession()
     if not (TS and TS.GetAllRecipeIDs and TS.GetRecipeInfo) then return end
     if TS.IsTradeSkillReady and not TS.IsTradeSkillReady() then return end
     if TS.IsTradeSkillLinked and TS.IsTradeSkillLinked() then return end
     if TS.IsTradeSkillGuild and TS.IsTradeSkillGuild() then return end
+    return WindowProfession()
+end
+
+-- The list may be unreadable by the time the batch runs. On a skill-up
+-- refresh only difficulty, leaving schematics and reagents to the batch.
+local confirmColours
+local function RefreshColours(fromList)
+    local prof = OpenProfession()
+    if not prof then return end
+    local c = Me()
+    local saved = c and c.recipes and c.recipes[prof]
+    if not saved then return end
+    ScanProfessions(c)
+    local skill = c.professions and c.professions[prof]
+    -- A skill notification can precede the list's new colours.
+    if not skill or (skill.rank == saved.at and not (fromList and confirmColours == prof)) then return end
+    confirmColours = not fromList and prof or nil
+    local colours = {}
+    for id in pairs(saved.list) do
+        local info = TS.GetRecipeInfo(id)
+        local colour = type(info) == "table" and info.learned and Num(info.relativeDifficulty)
+        if colour and colour >= 0 and colour <= 3 then colours[id] = colour end
+    end
+    if not next(colours) then return end
+    -- Never stamp an unreadable recipe's old colour with the new rank.
+    for id, recipe in pairs(saved.list) do recipe.colour = colours[id] end
+    saved.at, saved.seen = skill.rank, time()
+end
+
+local recipesReady
+local function ScanRecipes()
+    recipesReady = false
+    local prof = OpenProfession()
+    if not prof then return end
     local c = Me()
     if not c then return end
     ScanProfessions(c)
-    local prof = WindowProfession()
-    if not prof then return end
     local db = DB()
     local before = c.recipes and c.recipes[prof] and c.recipes[prof].list or {}
     -- Recipes can't be unlearned one by one, so one missing from this read
@@ -319,6 +354,10 @@ local function ScanRecipes()
     local known = c.professions and c.professions[prof]
     c.recipes = c.recipes or {}
     c.recipes[prof] = { at = known and known.rank, seen = time(), list = list }
+    recipesReady = true
+    for _, recipe in pairs(list) do
+        if recipe.partial then recipesReady = false break end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -401,6 +440,7 @@ local function ScanVendor(session)
             else
                 db.quotes[id][key] = { name = name, price = price, stack = stack,
                                        vendor = vendor, zone = zone, seen = now }
+                if shared and shared.TrimQuotes then shared.TrimQuotes(db.quotes[id]) end
                 best = Cheapest(db, id, best)
                 if vendorStats then vendorStats.changes = vendorStats.changes + 1 end
                 if best then
@@ -645,6 +685,7 @@ local function ScanQuests(visible)
             seen[id] = State(done, rows, met, states[id])
         end
     end
+    if shared and shared.Progress then pcall(shared.Progress, before, counts, seen) end
     if clean then
         c.quests, c.questsAt, c.questsPartial = seen, time(), nil
         c.objectives = counts
@@ -785,7 +826,9 @@ local function Soon(key, fn, delay, trailing)
             if remaining > 0.001 then C_Timer.After(remaining, run) return end
         end
         pending[key] = nil
-        fn()
+        if shared and shared.Run then
+            shared.Run(type(key) == "string" and key or "vendor prices", fn)
+        else fn() end
     end
     if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
 end
@@ -1031,14 +1074,17 @@ local function ScanLegacy()
     db.legacy = state
 end
 
-local function QueueLegacy()
-    if not pcall(Soon, "legacy", function() pcall(ScanLegacy) end, 5) then
+-- About 1,500 questions to the game each time, and a fight can call for it over and over: once a minute is
+-- enough for what is only saved at logout, where one that still waits is read (SavePlayed).
+local function QueueLegacy(delay)
+    if not pcall(Soon, "legacy", function() pcall(ScanLegacy) end, delay or 5) then
         pending.legacy = nil
     end
 end
 
 local function SavePlayed()
     if pending.legacy then pcall(ScanLegacy) end
+    if pending["recipe batch"] or pending.recipes then pcall(ScanRecipes) end
     pcall(ScanQuests)
     if not played then return end
     local c = Me()
@@ -1334,6 +1380,7 @@ if hooksecurefunc then
 end
 
 -- For Status.lua and Walks.lua, which load after this file.
+legacyIDs.Level = Level
 legacyIDs.Num, legacyIDs.Str, legacyIDs.Safe, legacyIDs.MapXY = Num, Str, Safe, MapXY
 legacyIDs.DB, legacyIDs.Print, legacyIDs.Name, legacyIDs.Me, legacyIDs.Soon = DB, Print, Name, Me, Soon
 
@@ -1341,8 +1388,8 @@ local handlers = {
     PLAYER_LEAVING_WORLD = function() Flights.Break("loading") end,
     PLAYER_CONTROL_GAINED = function() pcall(Flights.Tick) end,
     UPDATE_INSTANCE_INFO = function() pcall(SaveRaids) end,
-    ACHIEVEMENT_EARNED = QueueLegacy,
-    CRITERIA_UPDATE = QueueLegacy,
+    ACHIEVEMENT_EARNED = function() QueueLegacy(60) end,
+    CRITERIA_UPDATE = function() QueueLegacy(60) end,
     TRAIT_CONFIG_UPDATED = function()
         pcall(ScanAllocation)
         pcall(Talents.Scan)
@@ -1390,10 +1437,23 @@ local handlers = {
         pcall(Flights.Stop, "reload")
         pcall(SavePosition)
         SavePlayed()
+        if shared and shared.Limit then shared.Limit(DB()) end
     end,
-    SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
+    SKILL_LINES_CHANGED = function()
+        Soon("skills", ScanSkills, 1)
+        RefreshColours(false)
+    end,
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
-    TRADE_SKILL_LIST_UPDATE = function() Soon("recipes", ScanRecipes) end,
+    TRADE_SKILL_LIST_UPDATE = function()
+        if recipesReady then
+            Soon("recipe batch", ScanRecipes, 30)
+        else
+            Soon("recipes", ScanRecipes)
+        end
+        RefreshColours(true)
+    end,
+    NEW_RECIPE_LEARNED = function() Soon("recipes", ScanRecipes) end,
+    LEARNED_SPELL_IN_TAB = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_DATA_SOURCE_CHANGED = function() Soon("recipes", ScanRecipes) end,
     MERCHANT_SHOW = MerchantShow,
     MERCHANT_CLOSED = function() merchant = nil end,
@@ -1405,9 +1465,15 @@ local handlers = {
     TRAINER_UPDATE = function() if not scanningTrainer then Soon("trainer", ScanTrainer) end end,
 }
 for event in pairs(handlers) do
-    pcall(frame.RegisterEvent, frame, event)      -- not every client has every event
+    if event ~= "UNIT_SPELLCAST_SUCCEEDED" or not frame.RegisterUnitEvent or
+            not _G.pcall(frame.RegisterUnitEvent, frame, event, "player") then
+        _G.pcall(frame.RegisterEvent, frame, event)
+    end
 end
-frame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
+frame:SetScript("OnEvent", function(_, event, ...)
+    if shared and shared.Run then shared.Run(event, handlers[event], ...)
+    else handlers[event](...) end
+end)
 
 local function Count(t)
     local n = 0
@@ -1423,7 +1489,14 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     if command == "quiet" and legacyIDs.Todo then return legacyIDs.Todo.Quiet() end
     local word, name = (msg or ""):match("^%s*[Ww][Aa][Ll][Kk]%s*(%S*)%s*(.-)%s*$")
     if word and legacyIDs.Walk then return legacyIDs.Walk.Command(word, name) end
+    if (command == "test error" or command == "clear test") and legacyIDs.TestError then
+        return legacyIDs.TestError(command == "clear test")
+    end
     if command == "status" and legacyIDs.Status then legacyIDs.Status.Report() end
+    if command == "status" and legacyIDs.Diagnostics then
+        legacyIDs.Diagnostics()
+        if legacyIDs.Ledger then legacyIDs.Ledger.Report() end
+    end
     if command == "flights on" or command == "flights off" then
         local off = command == "flights off"
         Flights.Store().off = off or nil

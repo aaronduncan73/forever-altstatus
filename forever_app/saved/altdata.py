@@ -601,7 +601,8 @@ def _load_all(sv_dir, catalogues):
 
 
 def _companion_parts(fas, *, label=short):
-    return {"quest_progress": companion_data.quest_progress(fas, label=label),
+    return {**companion_data.recordings(fas, label=label),
+            "quest_progress": companion_data.quest_progress(fas, label=label),
             "quest_goals": headway.saved_goals(companion_data.characters(fas, label=label)),
             "quest_partial": companion_data.partial_quest_logs(fas, label=label),
             "lockouts": companion_data.lockouts(fas, label=label),

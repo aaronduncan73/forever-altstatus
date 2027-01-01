@@ -160,6 +160,7 @@ What every tab uses.
 | File | What it is |
 |---|---|
 | `characters/tab_characters.py` | The Characters tab. |
+| `characters/session.py` | Last session, including active time, XP and wallet changes by source. |
 | `characters/alerts.py` | What needs doing for a character. |
 | `characters/progressui.py` | The Progress page, and the file with how each character was at every logout. |
 | `characters/trainingcost.py` | What the training in the to-do list costs, and the words for who pays for it. |

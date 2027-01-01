@@ -20,6 +20,7 @@
 -- Every mailbox that was opened, the latest last: ForeverAltStatusDB.mailboxes = { { map = UiMapID, x, y = where the character
 -- stood, side = 1 Alliance, 2 Horde, 3 both have used it, at }, ... }.
 local _, shared = ...
+local pcall = shared.Try or pcall
 local Num, Str, Safe, DB, Me, Soon = shared.Num, shared.Str, shared.Safe, shared.DB, shared.Me, shared.Soon
 local MapXY = shared.MapXY
 local secret = issecretvalue or function() return false end
@@ -470,7 +471,10 @@ local handlers = {
 }
 local frame = CreateFrame("Frame")
 for event in pairs(handlers) do pcall(frame.RegisterEvent, frame, event) end
-frame:SetScript("OnEvent", function(_, event, ...) pcall(handlers[event], ...) end)
+frame:SetScript("OnEvent", function(_, event, ...)
+    if shared.Run then shared.Run(event, handlers[event], ...)
+    else pcall(handlers[event], ...) end
+end)
 if hooksecurefunc and SendMail then
     pcall(hooksecurefunc, "SendMail", function(to, subject) pcall(Status.Post, to, subject) end)
 end

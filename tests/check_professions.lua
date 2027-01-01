@@ -116,6 +116,41 @@ send("TRADE_SKILL_LIST_UPDATE")
 later()
 assert(not recipes("Tailoring").list[3915].partial) same(recipes("Tailoring").list[3915].item, 4344)
 
+-- A skill point just before closing. The delayed full scan cannot read
+-- a closed window. A colour change needs no new reagent schematics.
+local scans=0
+local readSchematic=C_TradeSkillUI.GetRecipeSchematic
+C_TradeSkillUI.GetRecipeSchematic=function(id)
+    scans=scans+1
+    return readSchematic(id)
+end
+trades[1][3],info[2387].relativeDifficulty=96,2
+send("TRADE_SKILL_LIST_UPDATE")
+send("SKILL_LINES_CHANGED")
+state.ready=false
+now=now+31
+later()
+same(recipes("Tailoring").at,96)
+same(recipes("Tailoring").list[2387].colour,2)
+same(ada.professions.Tailoring.rank,96)
+same(scans,0)
+-- The reverse order can expose the old colour in the skill event.
+state.ready=true
+send("TRADE_SKILL_SHOW")
+later()
+scans=0
+trades[1][3]=97
+send("SKILL_LINES_CHANGED")
+info[2387].relativeDifficulty=3
+send("TRADE_SKILL_LIST_UPDATE")
+state.ready=false
+now=now+31
+later()
+same(recipes("Tailoring").at,97)
+same(recipes("Tailoring").list[2387].colour,3)
+same(scans,0)
+state.ready=true
+
 -- The next window. Until the game has caught up its list is still the one before, which isn't filed under this name.
 open, list = "Enchanting", { 2963 }
 send("TRADE_SKILL_DATA_SOURCE_CHANGED")
@@ -132,12 +167,12 @@ trades[2] = nil
 send("SKILL_LINES_CHANGED")
 later()
 assert(not ada.professions.Enchanting and not recipes("Enchanting") and recipes("Tailoring"))
-same(ada.professionHigh.Enchanting, 60) same(ada.professionHigh.Tailoring, 95)
+same(ada.professionHigh.Enchanting, 60) same(ada.professionHigh.Tailoring, 97)
 trades = {}
 send("SKILL_LINES_CHANGED")
 later()
 assert(not next(ada.professions) and not next(ada.recipes))
-same(ada.professionHigh.Tailoring, 95)
+same(ada.professionHigh.Tailoring, 97)
 
 -- An older client has only a numbered list of names, with headings in between.
 C_SkillInfo = nil

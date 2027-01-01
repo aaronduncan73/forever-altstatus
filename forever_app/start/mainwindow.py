@@ -432,6 +432,8 @@ class MainWindow:
         newest = newest_logout(self.app.characters)
         self.loaded_label.configure(text="Data read %s" % dt.datetime.now().strftime("%H:%M:%S"))
         text = prefix
+        if self.app.loaded.get("companion_warning"):
+            text = self.app.loaded["companion_warning"] + " " + text
         if newest:
             text += " Newest logout %s." % dt.datetime.fromtimestamp(newest).strftime(
                 "%a %d %b %H:%M")

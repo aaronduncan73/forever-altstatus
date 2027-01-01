@@ -258,7 +258,7 @@ class ZonesTab(ZoneMaps, MapRules):
         quest data."""
         if self.zone_state["pace"] is None and self.app.reference.zones is not None:
             try:
-                pace = self.app.reference.zones.pace(self.app.journeys)
+                pace = self.app.reference.zones.pace(self.app.journeys, self.app.loaded.get("ledgers"))
             except Exception:
                 errlog.note()
                 pace = {"zones": {}, "quests": {}, "secs": 0, "count": 0}

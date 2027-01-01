@@ -34,6 +34,11 @@ def quest_minutes(pace, qid, zone, counted=None):
     bad evening. The more often a quest was done, the more its times weigh.
     `pace` is experience.quest_pace's, with the "others" (qid -> Others)."""
     pace = pace or {"quests": {}, "zones": {}, "secs": 0, "count": 0}
+    observations = sorted(t.secs for t in pace.get("measured", {}).get(qid, ()))
+    if observations:
+        sample = observations[:len(observations)//2] if len(observations) >= 4 else observations
+        expected = counted if len(observations) <= 2 else None
+        return max(0.5, _evened(median(sample), len(observations), expected)), "timed"
     expected, how = counted, "counted"
     others, own = pace.get("others", {}).get(qid), pace["quests"].get(qid)
     if others:

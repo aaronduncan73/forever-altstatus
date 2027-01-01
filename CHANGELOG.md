@@ -9,6 +9,11 @@
   It now says "8 min by hearthstone to Lakeshire, then on foot". Astral Recall, a mage's teleport and an engineer's transporter are named
   too, and a walk is mentioned wherever it is at least half of the way. The to-do list and the dungeon advice say the same.
 
+- The companion addon 1.21.0 records time, XP, fights, quest progress, gold and loot. Open a character and choose
+  **Last session** to see the breakdown. Time away stays out of play time. Quest plans prefer measured times.
+- **Setup check** and `/fas status` show recording problems. The addon batches scans, keeps the three best vendor
+  quotes per item and limits saved histories. The window warns about newer save layouts.
+
 ## 1.97.0
 
 Better evenings from What next?, after a close look at a real one in Riverglades.

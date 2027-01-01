@@ -37,7 +37,9 @@ local function advance(to)
     end
     now = to
 end
-assert(loadfile("addon/ForeverAltStatus/ForeverAltStatus.lua"))("ForeverAltStatus", {})
+local ns = {}
+assert(loadfile("addon/ForeverAltStatus/Storage.lua"))("ForeverAltStatus", ns)
+assert(loadfile("addon/ForeverAltStatus/ForeverAltStatus.lua"))("ForeverAltStatus", ns)
 local function send(event)
     timed(function() frame:send(event) end)
 end
@@ -84,3 +86,15 @@ send("MERCHANT_CLOSED")
 SlashCmdList.FOREVERALTSTATUS("debug off")
 assert(not db.vendorStats)
 output("Stock bursts, buy, stale sessions, zone change and close passed")
+
+for i=1,5 do
+    vendor,price="Vendor"..i,10*i
+    send("MERCHANT_SHOW")
+end
+local n=0
+for _ in pairs(db.quotes[1]) do n=n+1 end
+assert(n==3)
+local best=db.vendor[1]
+vendor,zone,price=best.vendor,best.zone,500
+send("MERCHANT_SHOW")
+assert(db.vendor[1].price==2)
