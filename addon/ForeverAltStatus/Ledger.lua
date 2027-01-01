@@ -12,7 +12,8 @@ local counts = setmetatable({}, {__mode="k"})
 
 -- The most rows of each list. The game reads all of them at every login, so they stay well under a megabyte for a
 -- character. The row that was touched longest ago makes room.
-L.LIMITS = { rows=600, areas=600, mobs=1000, samples=500, quests=1000, zones=80, items=120, parts=24 }
+L.LIMITS = { rows=600, areas=600, mobs=1000, samples=500, quests=1000, zones=80, items=120, parts=24,
+             open=40, pieces=40, sources=16 }
 local KEEP = 300                    -- a shorter visit doesn't replace the last session, in seconds without breaks
 local WALKED = 3                    -- a mailbox is out of reach after walking this long
 local NAMED = 5                     -- how long the game may take to name the place after a login

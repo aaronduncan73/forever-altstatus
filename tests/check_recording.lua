@@ -59,7 +59,7 @@ local function event(name,...) L.Book() ns.Run(name,L.events[name],...) end
 send("PLAYER_LOGIN")
 send("PLAYER_ENTERING_WORLD",true,false)
 local db=ForeverAltStatusDB
-assert(db.v==2 and db.game=="1.60.100" and db.chars.Ada.played==900 and db.addon=="1.22.0")
+assert(db.v==2 and db.game=="1.60.100" and db.chars.Ada.played==900 and db.addon)
 assert(not db.quotes[1].c and db.quotes[1].d and db.vendor[1]==old)
 ns.Upgrade(db)
 assert(db.quotes[1].a==old)

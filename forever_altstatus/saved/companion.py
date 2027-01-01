@@ -301,7 +301,8 @@ def _ledger(data):
 def recordings(fas, *, label=str):
     v = fas.get("v")
     warning = f"Companion save layout {v} is newer than supported (2). Update Forever Alt Status." if _id(v) and v > 2 else ""
-    errors = [dict(job=_text(e.get("job")), message=_text(e.get("message")), **_metrics(e, "at count"))
+    errors = [dict(job=_text(e.get("job")), message=_text(e.get("message")), addon=_text(e.get("addon")),
+                   **_metrics(e, "at last count"))
               for e in _rows(fas.get("errors"), 50) if _text(e.get("job")) and _id(e.get("count"))]
     report = dict(addon=_text(fas.get("addon")), game=_text(fas.get("game")), errors=errors)
     ledgers = {who: _ledger(c["ledger"]) for who, c in characters(fas, label=label).items()
