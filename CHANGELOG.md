@@ -5,6 +5,9 @@
 - **The window answers sooner while routes are planned.** On Windows it was about four times as slow as usual for as long as What next?
   or the to-do list worked out routes. Now it is two and a half times while you click without a pause, and the routes are ready
   about three times as soon as before. The routes stay the same.
+- **The line above a stop says how you really get there.** "8 min by teleport to Duskwood" was the hearthstone to Lakeshire and a long walk.
+  It now says "8 min by hearthstone to Lakeshire, then on foot". Astral Recall, a mage's teleport and an engineer's transporter are named
+  too, and a walk is mentioned wherever it is at least half of the way. The to-do list and the dungeon advice say the same.
 
 ## 1.97.0
 

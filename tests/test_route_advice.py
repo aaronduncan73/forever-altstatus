@@ -147,5 +147,29 @@ class Casts(unittest.TestCase):
         self.assertEqual(casts(home, set()), 1)                 # and the walk isn't
 
 
+class HowToGetThere(unittest.TestCase):
+    """The few words above a stop name what is cast, where it leads, and a walk that takes most of the time."""
+
+    def words(self, *legs, minutes=8):
+        rows = [dict(kind=kind, seconds=seconds, **more) for kind, seconds, more in legs]
+        return routeui.travel({"travel": minutes, "journey": {"legs": rows}})
+
+    def test_a_cast_is_named_with_its_place_and_what_follows(self):
+        home = "teleport", 10, {"spell": 8690, "action": "Hearth to Lakeshire"}
+        self.assertEqual(self.words(home, ("walk", 462, {})), "8 min by hearthstone to Lakeshire, then on foot")
+        self.assertEqual(self.words(home, ("walk", 39, {}), ("fly", 153, {})), "8 min by hearthstone to Lakeshire, then by flight")
+        self.assertEqual(self.words(home, ("walk", 3, {})), "8 min by hearthstone to Lakeshire")
+        for spell, action, said in ((556, "Cast Astral Recall to Ratchet", "Astral Recall to Ratchet"),
+                                    (3561, "Teleport to Stormwind", "teleport to Stormwind"),
+                                    (23453, "Use the transporter to Gadgetzan", "transporter to Gadgetzan")):
+            self.assertEqual(self.words(("teleport", 10, {"spell": spell, "action": action})), "8 min by " + said)
+
+    def test_a_walk_is_named_where_it_is_half_of_the_way(self):
+        self.assertEqual(self.words(("walk", 88, {}), ("boat", 240, {}), ("walk", 90, {})), "8 min by boat")
+        self.assertEqual(self.words(("fly", 60, {}), ("walk", 300, {})), "8 min by flight and on foot")
+        self.assertEqual(self.words(("walk", 30, {}), minutes=.5), "<1 min on foot")
+        self.assertEqual(routeui.travel({"travel": 8}), "8 min estimated")
+
+
 if __name__ == "__main__":
     unittest.main()

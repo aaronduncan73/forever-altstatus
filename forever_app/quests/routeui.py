@@ -3,6 +3,7 @@ import math
 from functools import partial
 
 from forever_app.program import errlog
+from forever_altstatus.journeys.casts import HEARTHSTONE, RECALL
 from forever_altstatus.maps import towns
 from forever_altstatus.quests import danger
 from forever_altstatus.quests.chains import NOW
@@ -27,13 +28,29 @@ def spot(e, h):
     return " at %.0f,%.0f" % where if where and math.dist(where, (h["x"], h["y"])) > APART else ""
 
 
+def _cast(leg):
+    """'hearthstone to Lakeshire': what they cast, and where it takes them."""
+    action = leg.get("action", "")
+    what = ("hearthstone" if leg.get("spell") == HEARTHSTONE else "Astral Recall" if leg.get("spell") == RECALL else
+            "transporter" if "transporter" in action else "teleport")
+    return what + "".join(action.rpartition(" to ")[1:])
+
+
+def _by(legs):
+    """' by boat', ' by hearthstone to Lakeshire, then on foot'. A walk is named where it is at least half of the way."""
+    modes = list(dict.fromkeys("flight" if leg["kind"] == "fly" else leg["kind"] for leg in legs if leg["kind"] not in ("walk", "teleport")))
+    walked = sum(leg.get("seconds", 0) for leg in legs if leg["kind"] == "walk")
+    far = walked and walked * 2 >= sum(leg.get("seconds", 0) for leg in legs)
+    ways = (["by " + " and ".join(modes)] if modes else []) + (["on foot"] if far else [])
+    casts = ["by " + _cast(leg) for leg in legs if leg["kind"] == "teleport"]       # always the first thing on the way
+    return " " + ", then ".join(casts + ([" and ".join(ways)] if ways else [])) if casts or ways else " on foot"
+
+
 def travel(h):
-    kinds = [leg["kind"] for leg in (h.get("journey") or {}).get("legs", [])]
-    modes = list(dict.fromkeys("flight" if k == "fly" else k for k in kinds if k != "walk"))
-    how = " by " + " and ".join(modes) if modes else " on foot" if kinds else " estimated"
     if h["travel"] is None:
         return "across the sea, travel time not known,"
-    return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + how
+    legs = (h.get("journey") or {}).get("legs", [])
+    return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + (_by(legs) if legs else " estimated")
 
 
 def hand_in(e, progress):
@@ -229,7 +246,7 @@ def alternatives(parts, text, others, expanded, choose, progress):
         text.tag_configure(tag, elide=key not in expanded)
         parts.append((f"\n{n}. {title(h)}", "link", ("call", partial(toggle, tag, key))))
         total = round(h["minutes"] + h["travel"])
-        parts.append((f"\n{worth(h)} · {total} min incl. {travel(h)} travel\n", "dim"))
+        parts.append((f"\n{worth(h)} · {total} min incl. travel: {travel(h)}\n", "dim"))
         body = []
         quests(body, h, progress)
         for part in body:
