@@ -144,9 +144,18 @@ The companion records up to 100 party-instance visits per character in `ledger.r
 | `parts` | A new one whenever the character's level or the party changes: `level`, `party` (the others' levels, 0 when unknown), `s` and `xp` as in `rows`, `kills`, `deaths`, and `mobs` = { [creature level] = { n, xp } }. |
 
 The last row may have a `resume` checkpoint for the next login. Logging out inside pauses the clock.
-A death or merchant visit outside keeps the run together. Other short re-entries are marked partial when a reset is
-uncertain. A matching reset confirmation or 30 minutes outside ends the visit. A first observation already inside
-without a matching checkpoint is partial. Offline time never contributes to active, away or outside seconds.
+A login outside after logging out inside keeps the previous visit available for 30 minutes from its last moment
+inside. Offline time counts towards that deadline but never towards active, away or outside seconds.
+A matching reset confirmation ends the visit. A first observation already inside without a matching checkpoint is partial.
+
+While outside, the checkpoint holds the online seconds until the character returns. A corpse run adds ghost time
+to the previous part's `dead`, and AFK during it to `away`. Neither is also counted in `outside`. A repair trip
+counts as outside. A portal trip of at most two minutes within the first two minutes of assembly can resume the
+visit without making it partial if there has been no combat, kill, death, boss or XP. Other ambiguous returns are
+partial. A creature GUID alone does not establish that the dungeon reset.
+
+The recorder compares player identities only when both rosters are readable. It retains known levels through
+temporary missing readings and updates an empty part in place. Only sorted levels are saved.
 
 The recorder reuses the ledger's time and XP categories. Rested and group bonuses are included in kill XP.
 A part holds up to four other levels, sorted with duplicates, and up to 80 mob level buckets. A missing spawn match

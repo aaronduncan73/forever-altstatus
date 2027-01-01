@@ -56,8 +56,9 @@ send("PLAYER_STARTED_MOVING")
 wait(600)
 send("PLAYER_STOPPED_MOVING")
 send("PLAYER_DEAD")
-wait(60) leave() wait(40) enter() wait(40)
+wait(60) leave() wait(40) enter()
 send("PLAYER_UNGHOST")
+leave() send("MERCHANT_SHOW") wait(40) send("MERCHANT_CLOSED") enter()
 g.afk=true send("PLAYER_FLAGS_CHANGED","player")
 wait(300)
 g.afk=false send("PLAYER_FLAGS_CHANGED","player")
@@ -96,6 +97,7 @@ leave()
 assert(p.s.still==508)
 wait(1800) enter()
 assert(#data.runs==2 and not data.runs[2].partial)
+kill(91,17) -- existing progress makes this return ambiguous
 leave()
 INSTANCE_RESET_SUCCESS="%s has been reset."
 send("CHAT_MSG_SYSTEM","Somewhere else has been reset.")
@@ -111,17 +113,22 @@ local current=data.runs[3]
 g.guids={party1="one",party2="two"}
 g.group={17,-1}
 send("GROUP_ROSTER_UPDATE")
-assert(table.concat(current.parts[2].party,",")=="0,17")
+assert(#current.parts==1 and table.concat(current.parts[1].party,",")=="0,17")
+wait(1)
 g.group[2]=18
 send("UNIT_LEVEL","party2")
+assert(#current.parts==1 and table.concat(current.parts[1].party,",")=="17,18")
+g.group[2]=19
+send("UNIT_LEVEL","party2")
+wait(1)
 g.guids.party1,g.guids.party2="two","one"
-g.group={18,17}
+g.group={19,17}
 send("GROUP_ROSTER_UPDATE")
-assert(#current.parts==3)
+assert(#current.parts==2)
 g.guids.party1="three"
 send("GROUP_ROSTER_UPDATE")
-assert(#current.parts==4 and not literal(current):find("three"))
-local before=current.parts[4]
+assert(#current.parts==3 and not literal(current):find("three"))
+local before=current.parts[3]
 -- Grey kill and two paid kills, one bar update over a level boundary.
 gain(49960-g.xp)
 wait(3)
@@ -140,7 +147,7 @@ send("PLAYER_LEVEL_UP",19)
 send("PLAYER_XP_UPDATE","player")
 assert(before.kills==3 and before.xp.kill==80 and before.mobs[1].xp==0)
 assert(before.mobs[17].xp==30 and before.mobs[19].xp==50)
-local after=current.parts[5]
+local after=current.parts[4]
 assert(after.level==19)
 -- Unknown spawn of the same species must not inherit its neighbour's level.
 send("PARTY_KILL","player","Creature-0-0-1-2-93-c")
@@ -172,3 +179,117 @@ enter()
 assert(#data.runs==7 and data.runs[7].difficulty==2)
 assert(not ForeverAltStatusDB.errors)
 print("Dungeon continuity, split credit, anonymity and XP passed.")
+
+-- Regression cases for returns, missing party observations and the portal.
+local function fresh()
+    ForeverAltStatusDB=nil
+    g.t,g.kind,g.group,g.guids,g.afk,g.ghost=0,"none",{18,18},nil,false,false
+    g.diff,g.xp,g.level=1,0,18
+    local d=g.login()
+    enter()
+    return d,d.runs[1],d.runs[1].parts[1]
+end
+
+local function relogOutside(offline,walk)
+    local d,first,part=fresh()
+    wait(1800)
+    send("PLAYER_LOGOUT")
+    wait(offline)
+    g.kind="none"
+    g.login()
+    assert(first.at-first.start==1800)
+    wait(walk) enter() wait(300) kill(639,19) leave()
+    assert(not ForeverAltStatusDB.errors)
+    return d,first,part
+end
+
+local function outsideLogin()
+    local d,first,part=relogOutside(600,60)
+    assert(#d.runs==1 and first.partial and first.bosses[1]==639)
+    assert(part.s.still==2100 and first.outside==60)
+    -- The deadline is measured from the last moment inside, not login.
+    for _,times in ipairs({{1801,10},{1790,10}}) do
+        d,first,part=relogOutside(times[1],times[2])
+        assert(#d.runs==2 and part.s.still==1800 and first.outside==0)
+        assert(not first.bosses[1] and d.runs[2].bosses[1]==639)
+    end
+end
+
+function UnitIsDeadOrGhost() return g.ghost end
+local function corpseRun()
+    local d,first,p=fresh()
+    wait(600) send("PLAYER_DEAD") wait(10)
+    g.ghost=true
+    leave() wait(240) enter()
+    g.ghost=false
+    send("PLAYER_UNGHOST")
+    wait(600) leave()
+    assert(#d.runs==1 and not first.partial and first.outside==0)
+    assert(p.s.dead==250 and p.s.still==1200 and p.deaths==1)
+
+    d,first,p=fresh()
+    send("PLAYER_DEAD") wait(10)
+    g.ghost=true
+    leave() wait(20)
+    g.afk=true send("PLAYER_FLAGS_CHANGED","player")
+    wait(120) reload(30,true)
+    g.afk=false send("PLAYER_FLAGS_CHANGED","player")
+    wait(40) g.ghost=false send("PLAYER_UNGHOST")
+    wait(5) enter()
+    assert(p.s.dead==70 and p.s.away==120 and first.outside==5)
+    assert(#d.runs==1 and not first.partial)
+    -- An abandoned trip contributes nothing to the old run.
+    send("PLAYER_DEAD") wait(10) leave() wait(1800) enter()
+    assert(#d.runs==2 and p.s.dead==80 and first.outside==5)
+end
+
+local function rosterNoise()
+    local _,first,p=fresh()
+    g.group={17,19}
+    g.guids={party1="a",party2="b"}
+    send("GROUP_ROSTER_UPDATE")
+    for i=1,30 do
+        wait(10)
+        g.guids=i%2==0 and {party1="a",party2="b"} or nil
+        g.group={i%3==0 and 0 or 17,i%4==0 and -1 or 19}
+        send("GROUP_ROSTER_UPDATE")
+        assert(#first.parts==1 and table.concat(p.party,",")=="17,19")
+    end
+    assert(p.s.still==300 and not first.partial)
+    -- Missing while reordered, then a real replacement at the same level.
+    g.guids,g.group={party1="b",party2="a"},{0,17}
+    send("GROUP_ROSTER_UPDATE")
+    assert(#first.parts==1)
+    g.guids.party2="c"
+    send("GROUP_ROSTER_UPDATE")
+    assert(#first.parts==2 and table.concat(first.parts[2].party,",")=="17,19")
+    g.group={19,18}
+    send("UNIT_LEVEL","party2")
+    assert(#first.parts==2 and table.concat(first.parts[2].party,",")=="18,19")
+    kill(80,19)
+    g.group={19,20}
+    send("UNIT_LEVEL","party2")
+    assert(#first.parts==3 and first.parts[2].kills==1)
+end
+
+local function portal()
+    local d,first,p=fresh()
+    wait(20) leave() wait(60) enter() wait(1800) kill(639,19) leave()
+    assert(#d.runs==1 and not first.partial and first.outside==60)
+    assert(p.s.still==1820 and first.bosses[1]==639)
+    d,first=fresh()
+    wait(20) leave() wait(121) enter()
+    assert(first.partial)
+    d,first=fresh()
+    wait(10) leave()
+    send("CHAT_MSG_SYSTEM","The Sunken Pantry has been reset.")
+    wait(10) enter()
+    assert(#d.runs==2 and not d.runs[2].partial)
+end
+
+outsideLogin()
+corpseRun()
+rosterNoise()
+portal()
+assert(not ForeverAltStatusDB.errors)
+print("Outside login, corpse return, roster noise and portal assembly passed.")

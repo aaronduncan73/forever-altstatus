@@ -4,39 +4,83 @@ local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local limits = L.LIMITS
 local BREAK = 30*60
-local run, left, outside, initial, roster, returning
+local PORTAL = 120                    -- assembly window on either side of the portal
+local run, trip, initial, roster
 local levels, ring, nextSlot, bossUnits, seen, mobCount
 local party = {party1=true,party2=true,party3=true,party4=true}
 L.PartyUnit=party
 
 local function now() return Num(Safe(time)) or 0 end
 
--- Only the levels leave memory. A replacement of the same level also starts
--- a part when both rosters have readable identities. Reordering does not.
-local function group()
-    local sizes, keys = {}, {}
-    local n = Num(Safe(GetNumSubgroupMembers)) or 0
+-- Readable identities live only in memory. Incomplete reads cannot prove
+-- a substitution. A complete roster is sorted so swapping slots is harmless.
+local function group(previous)
+    local sizes, keys, known = {}, {}, {}
+    local n=Num(Safe(GetNumSubgroupMembers))
+    if not n and previous then n=#previous end
     for i=1,4 do
         local u="party"..i
-        if i<=n or Safe(UnitExists,u) then
+        if (n and i<=n) or Safe(UnitExists,u) then
+            local id=Str(Safe(UnitGUID,u))
             local level=Num(Safe(UnitLevel,u))
-            sizes[#sizes+1]=level and level>0 and level<=63 and level or 0
-            keys[#keys+1]=Str(Safe(UnitGUID,u)) or ""
+            if not level or level<=0 or level>63 then
+                level=id and roster and roster.known[id] or 0
+            end
+            sizes[#sizes+1]=level
+            if id then
+                keys[#keys+1]=id
+                known[id]=level
+            end
         end
     end
-    table.sort(sizes)
-    table.sort(keys)
-    return sizes,table.concat(keys,":")
+    if #keys==#sizes then
+        table.sort(keys)
+        local signature=table.concat(keys,":")
+        local changed=roster and roster.signature~=signature
+        roster={signature=signature,known=known,count=#sizes}
+        return sizes,changed
+    end
+    if roster then
+        for id,level in pairs(known) do
+            if roster.known[id] then roster.known[id]=level end
+        end
+    end
+    if n and roster and n~=roster.count then roster=nil end
+    return sizes
+end
+
+-- Cancel equal levels one at a time (including duplicates). A zero on
+-- either side is a missing observation, not evidence of a level change.
+local function reconcile(old,sizes)
+    if #old~=#sizes then return false end
+    local remaining={}
+    for i,level in ipairs(old) do remaining[i]=level end
+    for _,level in ipairs(sizes) do
+        if level~=0 then
+            local match,unknown
+            for j,previous in ipairs(remaining) do
+                if level==previous then match=j break end
+                if previous==0 then unknown=j end
+            end
+            if not match and not unknown then return false end
+            table.remove(remaining,match or unknown)
+        end
+    end
+    for i,level in ipairs(sizes) do
+        if level==0 then sizes[i]=table.remove(remaining) end
+    end
+    return true
 end
 
 local function split()
-    if not run or left then return end
-    local sizes, keys=group()
+    if not run or trip then return end
     local parts=run.parts
     local p=parts[#parts]
-    if p and p.level==L.level and (not roster or keys==roster)
-            and table.concat(sizes,",")==table.concat(p.party,",") then
-        roster,L.runPart=keys,p
+    local sizes,changed=group(p and p.party)
+    local same=p and not changed and reconcile(p.party,sizes) and p.level==L.level
+    table.sort(sizes)
+    if p and (same or (not next(p.s) and not next(p.xp) and p.kills==0 and p.deaths==0)) then
+        p.level,p.party,L.runPart=L.level,sizes,p
         return
     end
     if #parts>=limits.runParts then
@@ -46,7 +90,7 @@ local function split()
     end
     p={level=L.level,party=sizes,s={},xp={},kills=0,deaths=0,mobs={}}
     parts[#parts+1]=p
-    roster,L.runPart=keys,p
+    L.runPart=p
     mobCount[p]=0
 end
 
@@ -117,59 +161,90 @@ local function start(id,name,diff,partial)
     resetCache()
 end
 
--- A checkpoint is only present on a clean logout. Paused play never uses
--- the difference between login and logout wall clocks as time played.
+-- Only book a trip to the dungeon if the character actually returns. The
+-- ledger already distinguishes AFK from dead, including on a corpse run.
+function L.DungeonTime(state,seconds)
+    if not trip then return end
+    if L.data.session.at-run.at>=BREAK then
+        L.Round(run)
+        run,trip=nil,nil
+        return
+    end
+    if trip.ghost and (state=="dead" or (state=="away" and L.flags.dead)) then
+        trip[state]=(trip[state] or 0)+seconds
+    else
+        trip.left=trip.left+seconds
+    end
+end
+
+-- The wall clock decides whether a return is still plausible. The ledger
+-- alone contributes seconds, so neither a logout nor a reload adds time.
 function L.DungeonLogin()
-    initial,run,left,outside,returning,L.runPart=true,nil,nil,0,nil,nil
+    initial,run,trip,L.runPart=true,nil,nil,nil
     local rows=L.data.runs
     local last=rows and rows[#rows]
     local saved=last and last.resume
     if not saved then return end
     last.resume=nil
     if saved.addon~=A.DB().addon then return end
-    run=last
     if saved.left then
-        if now()-last.at>=BREAK then run=nil return end
-        left,outside,returning=L.last,saved.left,saved.returning
+        if now()-last.at>=BREAK then return end
+        trip=saved
     end
+    run=last
     resetCache()
 end
 
 function L.DungeonLogout()
     if not run then return end
-    if left then
-        local gap=outside+L.last-left
-        if gap<BREAK then run.resume={left=gap,returning=returning,addon=A.DB().addon} end
-    else
-        run.at=now()
-        run.resume={addon=A.DB().addon}
-    end
+    if not trip then run.at=now() end
+    run.resume=trip or {}
+    run.resume.addon=A.DB().addon
 end
 
 local function leave()
-    if not run or left then return end
+    if not run or trip then return end
     if initial then
-        -- Logged out inside and logged back into a different place.
-        run=nil
-        return
+        -- Logged out inside but the client placed us outside. Keep the
+        -- original at, even if we log out again before walking back in.
+        if now()-run.at>=BREAK then run=nil return end
+    else
+        run.at=now()
     end
-    run.at=now()
-    returning=L.flags.dead or Safe(UnitIsDeadOrGhost,"player") or nil
-    left,outside,L.runPart=L.last,0,nil
+    local ghost=L.flags.dead or Safe(UnitIsDeadOrGhost,"player") or nil
+    trip={left=0,ghost=ghost,returning=ghost}
+    L.runPart=nil
+end
+
+-- At assembly there is no prior progress to mix with a new clear. Never
+-- use a creature GUID field as proof of instance identity on this client.
+local function gathering()
+    if run.at-run.start>PORTAL or now()-run.at>PORTAL or #run.bosses>0 then return false end
+    for _,p in ipairs(run.parts) do
+        if p.kills>0 or p.deaths>0 or p.s.fight or next(p.xp) then return false end
+    end
+    return true
+end
+
+local function resumeTrip()
+    local p=run.parts[#run.parts]
+    for _,state in ipairs({"dead","away"}) do
+        if trip[state] then p.s[state]=(p.s[state] or 0)+trip[state] end
+    end
+    run.outside=run.outside+trip.left
+    if not trip.returning and not gathering() then run.partial=true end
 end
 
 local function enter(id,name,diff)
-    local gap=left and outside+L.last-left or 0
     local changed=run and (run.map~=id or run.difficulty~=diff)
-    if not run or changed or gap>=BREAK then
-        if changed and not left and not initial then run.at=now() end
+    if not run or changed or (trip and now()-run.at>=BREAK) then
+        if changed and not trip and not initial then run.at=now() end
         if run then L.Round(run) end
         start(id,name,diff,initial)
-    elseif left then
-        run.outside=run.outside+gap
-        if not returning then run.partial=true end
+    elseif trip then
+        resumeTrip()
     end
-    left,outside,returning=nil,0,nil
+    trip=nil
     run.at=now()
     split()
     if L.runPart and not mobCount[L.runPart] then
@@ -196,11 +271,11 @@ end
 -- A request to reset is not confirmation. Only accept the game's success
 -- message for this instance, in the installed locale.
 local function reset(msg)
-    if not left or not Str(msg) or not Str(INSTANCE_RESET_SUCCESS) or run.name=="" then return end
+    if not trip or not Str(msg) or not Str(INSTANCE_RESET_SUCCESS) or run.name=="" then return end
     local ok,expected=pcall(string.format,INSTANCE_RESET_SUCCESS,run.name)
     if ok and msg==expected then
         L.Round(run)
-        run,left,L.runPart=nil,nil,nil
+        run,trip,L.runPart=nil,nil,nil
     end
 end
 
@@ -213,5 +288,5 @@ L.On("UNIT_LEVEL",function(unit)
     if L.runPart and party[Str(unit)] then split() end
 end)
 function L.DungeonRepair()
-    if left then returning=true end
+    if trip then trip.returning=true end
 end

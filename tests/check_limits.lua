@@ -74,6 +74,7 @@ for i=1,limits.mobLevels+2 do
     send("PARTY_KILL","player",UnitGUID("target"))
 end
 for i=1,limits.runParts+2 do
+    g.t=g.t+1 -- a real interval, not repeated notifications on one empty part
     g.group={i}
     send("GROUP_ROSTER_UPDATE")
 end

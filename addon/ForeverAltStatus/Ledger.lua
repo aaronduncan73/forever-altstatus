@@ -132,6 +132,7 @@ function L.Book()
     if dt<=0 then return end
     L.data.session.at = now()
     L.Add("s", state, dt)
+    if L.DungeonTime then L.DungeonTime(state,dt) end
     if state == "fight" or state == "way" or state == "still" then
         L.play = L.play + dt
     end
