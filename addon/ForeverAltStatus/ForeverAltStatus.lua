@@ -273,18 +273,48 @@ local function Reagents(s)
     return out
 end
 
-local recipesReady
-local function ScanRecipes()
-    recipesReady = false
+local function OpenProfession()
     if not (TS and TS.GetAllRecipeIDs and TS.GetRecipeInfo) then return end
     if TS.IsTradeSkillReady and not TS.IsTradeSkillReady() then return end
     if TS.IsTradeSkillLinked and TS.IsTradeSkillLinked() then return end
     if TS.IsTradeSkillGuild and TS.IsTradeSkillGuild() then return end
+    return WindowProfession()
+end
+
+-- The list may be unreadable by the time the batch runs. On a skill-up
+-- refresh only difficulty, leaving schematics and reagents to the batch.
+local confirmColours
+local function RefreshColours(fromList)
+    local prof = OpenProfession()
+    if not prof then return end
+    local c = Me()
+    local saved = c and c.recipes and c.recipes[prof]
+    if not saved then return end
+    ScanProfessions(c)
+    local skill = c.professions and c.professions[prof]
+    -- A skill notification can precede the list's new colours.
+    if not skill or (skill.rank == saved.at and not (fromList and confirmColours == prof)) then return end
+    confirmColours = not fromList and prof or nil
+    local colours = {}
+    for id in pairs(saved.list) do
+        local info = TS.GetRecipeInfo(id)
+        local colour = type(info) == "table" and info.learned and Num(info.relativeDifficulty)
+        if colour and colour >= 0 and colour <= 3 then colours[id] = colour end
+    end
+    if not next(colours) then return end
+    -- Never stamp an unreadable recipe's old colour with the new rank.
+    for id, recipe in pairs(saved.list) do recipe.colour = colours[id] end
+    saved.at, saved.seen = skill.rank, time()
+end
+
+local recipesReady
+local function ScanRecipes()
+    recipesReady = false
+    local prof = OpenProfession()
+    if not prof then return end
     local c = Me()
     if not c then return end
     ScanProfessions(c)
-    local prof = WindowProfession()
-    if not prof then return end
     local db = DB()
     local before = c.recipes and c.recipes[prof] and c.recipes[prof].list or {}
     -- Recipes can't be unlearned one by one, so one missing from this read
@@ -1409,10 +1439,18 @@ local handlers = {
         SavePlayed()
         if shared and shared.Limit then shared.Limit(DB()) end
     end,
-    SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
+    SKILL_LINES_CHANGED = function()
+        Soon("skills", ScanSkills, 1)
+        RefreshColours(false)
+    end,
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_LIST_UPDATE = function()
-        if recipesReady then Soon("recipe batch", ScanRecipes, 30) else Soon("recipes", ScanRecipes) end
+        if recipesReady then
+            Soon("recipe batch", ScanRecipes, 30)
+        else
+            Soon("recipes", ScanRecipes)
+        end
+        RefreshColours(true)
     end,
     NEW_RECIPE_LEARNED = function() Soon("recipes", ScanRecipes) end,
     LEARNED_SPELL_IN_TAB = function() Soon("recipes", ScanRecipes) end,

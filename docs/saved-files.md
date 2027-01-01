@@ -95,7 +95,8 @@ date and count. A problem never opens a window. Use `/fas status` in the game, o
 Open Characters → a character → Last session for the most recent saved breakdown.
 
 Each character owns a `ledger`. Its `rows` and `session.rows` use map and level as keys. Each has at most
-1,500 rows, as does `areas` with the subzone added. Up to 40 pending quests resume with the latest session on a UI reload. AFK seconds
+1,500 rows, as does `areas` with the subzone added. A UI reload resumes the session. A new login starts a new session but keeps
+the time, kills and drop observations already attributed to up to 40 open quests. AFK seconds
 are part of the clock but excluded from play. Kill XP includes rested and group bonuses.
 If chat omits the rested amount, half the XP is inferred only for a solo kill matching
 one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a
@@ -108,8 +109,14 @@ The time between progress observations is shared between advancing quests.
 For an item objective, only a matching item or quest ID and observed progress establish a
 creature as a drop source. Up to 16 source IDs per open quest survive a reload. The last 64
 corpse observations stay in memory to include earlier misses. Unmatched sources remain unknown. No pause while offline is charged.
-For four or more measured times the planner uses the median of the faster half, rounded down to a whole sample count.
-Only the existing quest timing format is shared.
+Only hand-ins marked `complete = true` were observed from acceptance. Older and partial rows remain
+available for diagnostics but cannot displace Questie times or enter a quest-time export.
+The planner blends one or two complete observations with the work estimate. At four or more it
+uses the median of the faster half, rounded down to a whole sample count. A measured time counts
+as at least 30 seconds for planning. Only the existing quest timing format is shared.
+
+When a profession gains a skill point, the addon reads the known recipes' difficulty while the
+window is available. Full schematic scans after crafting stay batched at 30 seconds.
 
 For a reversible diagnostic check, use `/fas test error`, then `/fas status`. After saving and
 checking Setup, `/fas clear test` removes just that test. Other recorded problems are preserved.
