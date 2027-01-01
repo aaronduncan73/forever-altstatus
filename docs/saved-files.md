@@ -91,8 +91,9 @@ To change the companion:
 
 ## Recording layout 2
 
-The optional `addon` and `game` fields describe the last login. `errors` keeps 50 jobs with the first message,
-date and count. A problem never opens a window. Use `/fas status` in the game, or Help → Setup check after logout.
+The optional `addon` and `game` fields describe the last login. An addon version change drops earlier diagnostics.
+`errors` keeps 50 jobs with the first message and date (`at`), last version (`addon`), last date (`last`)
+and count. A problem never opens a window. Use `/fas status` in the game, or Help → Setup check after logout.
 Open Characters → a character → Last session for the most recent saved breakdown.
 
 Each character owns a `ledger`. `L.LIMITS` at the top of `Ledger.lua` has the most rows of each list. Its `rows` and

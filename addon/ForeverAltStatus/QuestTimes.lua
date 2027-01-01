@@ -8,8 +8,8 @@ local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 L.active = {}
 
-local OPEN = 40                     -- quests that are carried over a logout, as many as the log holds
-local PIECES = 40                   -- pieces that can wait for an older quest
+local OPEN = L.LIMITS.open                     -- quests that are carried over a logout, as many as the log holds
+local PIECES = L.LIMITS.pieces                   -- pieces that can wait for an older quest
 local STOP = 60                     -- play between two hand-ins that still are one stop, in seconds
 local LOOTED = 10                   -- from a corpse to the objective that its loot moved on, in seconds
 
@@ -163,8 +163,8 @@ local function drops(q,text,delta,credited)
         if not credited[c.index] and matches(q,text,c.items) then
             if not known(q,c.id) then
                 q.sources=q.sources or {}
-                if #q.sources>=16 then return end
-                A.Append(q.sources,c.id,16)
+                if #q.sources>=L.LIMITS.sources then return end
+                A.Append(q.sources,c.id,L.LIMITS.sources)
                 -- Include previous misses of this kind since acceptance.
                 for _,prior in ipairs(corpses) do
                     if prior.id==c.id and prior.index>(q.firstLoot or 0) then

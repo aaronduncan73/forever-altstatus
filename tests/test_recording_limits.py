@@ -1,7 +1,14 @@
-"""Saved collection guard. Check the writers, not only the size of one fixture."""
+"""Saved collection guard. Static checks for snapshots and a full game replay for the recorder."""
+import datetime as dt
 import re
 from pathlib import Path
+import shutil
+import subprocess
+from types import SimpleNamespace
 import unittest
+
+from forever_altstatus.saved import companion
+from forever_app.start.setupcheck import SetupCheck
 
 ROOT = Path(__file__).resolve().parents[1] / "addon/ForeverAltStatus"
 
@@ -35,11 +42,21 @@ class CollectionLimits(unittest.TestCase):
         self.assertFalse(unbounded(code + "\ncap(db.surprises, 100)"))
 
     def test_saved_collections(self):
-        corpus = "\n".join(p.read_text(encoding="utf-8") for p in ROOT.glob("*.lua") if p.name != "LegacyIDs.lua")
+        files = (ROOT / "ForeverAltStatus.toc").read_text(encoding="utf-8").splitlines()
+        corpus = "\n".join((ROOT / name).read_text(encoding="utf-8") for name in files if name.endswith(".lua"))
         self.assertFalse(unbounded(corpus))
-        self.assertRegex(corpus, r"Append\(db\.errors,.*?,\s*50\)")
-        for field, maximum in (("quests", 1000), ("samples", 500), ("mobs", 1000), ("items", 120)):
-            self.assertRegex(corpus, rf"L\.LIMITS = \{{[^}}]*\b{field}={maximum}\b")
-            self.assertRegex(corpus, rf"(?:Bucket|Append)\([\w.]+\.{field},.*?,\s*L\.LIMITS\.{field}\)")
-        self.assertIn("if s.n >= 20 then return end", corpus)
-        self.assertIn("if #keys <= 3 then return end", corpus)
+
+    def test_runtime_limits(self):
+        lua = next((p for name in ("lua5.1", "lua51", "lua") if (p := shutil.which(name))), None)
+        if not lua:
+            self.skipTest("The companion check runs separately with Lua 5.1")
+        subprocess.run([lua, "tests/check_limits.lua"], cwd=ROOT.parents[1], check=True, timeout=10)
+
+    def test_last_diagnostic_with_old_save_fallback(self):
+        for last in ({}, {"last": 1641124800, "addon": "new"}):
+            error = dict(job="probe", at=1609588800, count=4, message="example", **last)
+            report = companion.recordings({"v": 2, "errors": {1: error}})
+            page = SetupCheck(SimpleNamespace(loaded=report))
+            line = next(row[0] for row in page.recording_health() if row[1] == "bad")
+            self.assertIn(dt.datetime.fromtimestamp(last.get("last", error["at"])).strftime("%Y-%m-%d"), line)
+            self.assertIn("probe (4)", line)

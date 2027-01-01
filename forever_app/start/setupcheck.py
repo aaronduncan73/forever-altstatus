@@ -39,7 +39,7 @@ class SetupCheck:
             lines = [heading]
             yield "\n" + heading + "\n", "sub"
             for e in report["errors"]:
-                when = e.get("at", 0)
+                when = e.get("last") or e.get("at", 0)
                 stamp = dt.datetime.fromtimestamp(when).strftime("%Y-%m-%d") if 0 < when < 4102444800 else "Unknown date"
                 line = f"{stamp} · {e['job']} ({e['count']}) · {e['message']}"
                 lines.append(line)

@@ -1,11 +1,20 @@
 -- Layout 2 adds addon, game, errors and chars[who].ledger. Old fields stay readable.
 -- Histories use append or touched timestamps. Snapshot collections have finite game
 -- domains and defensive ceilings at save. Never discard fields from a newer layout.
-local _, A = ...
+local addon, A = ...
 local raw = pcall
 local hidden = issecretvalue or function() return false end
 local current, measured, calls = "general", 0, 0
-local version, migrated = "1.22.0", nil
+local fallback = "1.22.0"
+local function addonVersion()
+    local read = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    if read then
+        local ok, value = raw(read, addon, "Version")
+        if ok and not hidden(value) and type(value)=="string" and value~="" then return value end
+    end
+    return fallback
+end
+local version, migrated = addonVersion(), nil
 
 local function stamp()
     local ok, t = raw(time)
@@ -23,15 +32,19 @@ local function fault(where, value)
     local db = ForeverAltStatusDB
     if type(db) ~= "table" then return end
     db.errors = db.errors or {}
+    local at = stamp()
     for _, e in ipairs(db.errors) do
-        if e.job == where then e.count = e.count + 1 return end
+        if e.job == where and (e.addon or db.addon) == version then
+            e.count, e.last, e.addon = e.count + 1, at, version
+            return
+        end
     end
     local msg = "Game function failed"
     if not hidden(value) and type(value) == "string" then
         msg = value:gsub("^.-:%d+:%s*", ""):gsub("[\r\n|]", " "):sub(1,160)
         if msg:find("[/\\]") then msg = "Game function failed (path omitted)" end
     end
-    A.Append(db.errors, {job=where, count=1, at=stamp(), message=msg}, 50)
+    A.Append(db.errors, {job=where, count=1, at=at, last=at, addon=version, message=msg}, 50)
 end
 
 local function checked(ok, ...)
@@ -106,6 +119,12 @@ function A.Upgrade(db)
     if (db.v or 1) < 2 then
         for _, rows in pairs(db.quotes) do A.TrimQuotes(rows) end
     end
+    -- A failure before the first DB() call already belongs to the new version.
+    if db.errors then
+        for i=#db.errors,1,-1 do
+            if (db.errors[i].addon or db.addon) ~= version then table.remove(db.errors,i) end
+        end
+    end
     db.v, db.addon = 2, version
     if GetBuildInfo then
         local ok, game, build = A.Try(GetBuildInfo)
@@ -136,6 +155,9 @@ local root = {chars=256, vendor=100000, quotes=100000, trainers=100, categories=
               items=100000, factions=4096, questSpots=20000, ticked=256, mailboxes=300, errors=50}
 local personal = {skills=512, professions=100, professionHigh=100, recipes=100, completed=50000,
                   quests=100, objectives=100, levels=100, taxi=1000, legacySpent=4096, raidLockouts=100, legacyNodes=4096, talents=16}
+
+-- Expose the production ceilings to the offline save check.
+A.SnapshotLimits = {root=root,personal=personal}
 
 local function status(s)
     if not s then return end

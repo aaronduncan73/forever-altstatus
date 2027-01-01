@@ -4,6 +4,9 @@
 
 Update the companion addon to version 1.22.0. The program offers **Update addon** when it starts.
 
+- **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
+  seen in the current version. If the problem persists, it appears again.
+
 - **A short visit no longer replaces your last session.** Logging in for a moment used to push an evening's numbers off the page.
   The last session of at least five minutes stays now, with its date, and a line says when a shorter visit came after it.
 - **Quest times are fairer.** When you took a new quest on the way, the travel before it was lost. It now goes to an older quest. Quests
