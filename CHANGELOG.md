@@ -1,18 +1,32 @@
 # What's new
 
-## Unreleased
+## 1.98.0
 
-- **The window answers sooner while routes are planned.** On Windows it was about four times as slow as usual for as long as What next?
-  or the to-do list worked out routes. Now it is two and a half times while you click without a pause, and the routes are ready
-  about three times as soon as before. The routes stay the same.
+Your play now teaches the plan: the companion addon records where an evening goes.
+
+Update the companion addon to version 1.21.0 to start recording. The program offers **Update addon** when it starts.
+
+The recording is new. Time away, creatures too low to give XP, and play in a group have only been tried outside the game so far, so please
+say if the numbers look wrong.
+
+- **Last session shows where your time, XP and gold went.** Open a character and choose **Last session**, after a logout or `/reload`. It
+  has the time spent fighting, travelling, standing, at services, flying and dead, the XP from quests and kills with the rested and group
+  part, and the gold by where it came from, for each zone and level. A short visit replaces the session before it.
+- **What next? learns how long quests really take you.** The addon times each quest from taking it to handing it in, also over several
+  evenings, and leaves out breaks and flights. Only quests that it followed from the start count. Their times are used before Questie's,
+  and sharing quest times with friends sends them too.
+- **The addon also notes what you kill and loot,** with the time of some of the fights, for each part of a zone. The program doesn't use
+  this yet: it is for plans by gold and by your own speed later.
 - **The line above a stop says how you really get there.** "8 min by teleport to Duskwood" was the hearthstone to Lakeshire and a long walk.
   It now says "8 min by hearthstone to Lakeshire, then on foot". Astral Recall, a mage's teleport and an engineer's transporter are named
   too, and a walk is mentioned wherever it is at least half of the way. The to-do list and the dungeon advice say the same.
-
-- The companion addon 1.21.0 records time, XP, fights, quest progress, gold and loot. Open a character and choose
-  **Last session** to see the breakdown. Time away stays out of play time. Quest plans prefer measured times.
-- **Setup check** and `/fas status` show recording problems. The addon batches scans, keeps the three best vendor
-  quotes per item and limits saved histories. The window warns about newer save layouts.
+- **The window answers sooner while routes are planned.** On Windows it was about four times as slow as usual for as long as What next?
+  or the to-do list worked out routes. Now it is two and a half times while you click without a pause, and the routes are ready
+  about three times as soon as before. The routes stay the same.
+- **Problems in the addon no longer stay hidden.** **Help > Setup check** lists what went wrong, with a link that copies a report, and
+  `/fas status` says it in the game. An error stays on the list after it has been put right.
+- **The addon does less work and keeps its file in check.** It looks at Legacy, recipes and spells less often, keeps the three cheapest
+  vendors of an item, and has a limit for every list. The program says so when the file comes from a newer addon than it knows.
 
 ## 1.97.0
 
