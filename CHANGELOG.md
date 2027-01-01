@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **The window answers sooner while routes are planned.** On Windows it was about four times as slow as usual for as long as What next?
+  or the to-do list worked out routes. Now it is two and a half times while you click without a pause, and the routes are ready
+  about three times as soon as before. The routes stay the same.
+
 ## 1.97.0
 
 Better evenings from What next?, after a close look at a real one in Riverglades.

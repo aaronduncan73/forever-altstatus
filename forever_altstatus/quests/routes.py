@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
+from forever_altstatus.turns import rest
 from . import danger, effort, eligibility, evenings, handins, kills, rounds
 from .groups import hubs, settle
 
@@ -156,6 +157,9 @@ class QuestRoute:
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}       # what is known of each quest at a level. All forks share it
+        self.fixed = {}         # (quest, level): whether it is open, or None where that depends on other quests. Shared as well
+        self.affects = {}       # quest: those of them that it can open or close. Shared as well
+        self.answers = {}       # quest: whether it is open, for those of them that were asked about since that changed
         self.walks = {}         # the minutes of the walk inside each stop that was looked at. All forks share them too
         self.grown = False      # whether they gained a level and the quests that come with it weren't looked up yet
         self.used = set(options.time.skipped)
@@ -233,17 +237,33 @@ class QuestRoute:
     def available(self):
         # A prerequisite or exclusion can change every turn. Location, XP and
         # duration stay fixed within this visit. Keep returned alternatives independent.
+        rest()
         for qid in sorted((self.log | self.counted) - self.used):
             q = self.records[qid]
             # The initial character view already applied active-log exclusions.
             # Simulated stops change only the handed-in set. Keep existing log entries.
-            if qid not in self.log and eligibility.status(qid, q, self.level, self.done, self.carried) != "open":
+            if qid not in self.log and not self.is_open(qid, q):
                 continue
             key = qid, self.level, qid in self.log, qid in self.finished, qid in self.carried
             if key not in self.entries:
+                rest()
                 self.entries[key] = self.entry(qid, q)
             if self.entries[key] is not None:
                 yield self.entries[key].copy()
+
+    def is_open(self, qid, q):
+        """Asked of every quest at every turn. What its level settles is looked up only once, and the rest
+        again when a quest that it depends on was done or taken along."""
+        key = qid, self.level
+        if key not in self.fixed:
+            self.fixed[key] = eligibility.whatever_is_done(q, self.level)
+            for other in (qid, *eligibility.depends_on(q)):
+                self.affects.setdefault(other, set()).add(qid)
+        if self.fixed[key] is None:
+            if qid not in self.answers:
+                self.answers[qid] = eligibility.status(qid, q, self.level, self.done, self.carried) == "open"
+            return self.answers[qid]
+        return self.fixed[key] and qid not in self.done and qid not in self.carried
 
     def unlocks(self, ids):
         after = self.done | ids
@@ -287,6 +307,9 @@ class QuestRoute:
         self.carried.difference_update(ids)
         for carrying in (self.log, self.finished, self.carried):
             carrying.update(later)
+        for quest in ids | later:
+            for other in self.affects.get(quest, ()):
+                self.answers.pop(other, None)
         hub["level"], hub["rested"] = self.level, min(hub["kills"], self.rested // 2)
         self.rested -= 2 * hub["rested"]        # what is left of it counts down by all the XP of a kill
         self.gain(hub["xp"] + hub["kills"] + hub["rested"])

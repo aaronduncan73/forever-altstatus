@@ -88,7 +88,7 @@ class RoutePlans:
             errlog.note()
             finish(Planned(error=error))
         else:
-            background.start(self.app.callbacks, work, finish, lambda error: finish(Planned(error=error)))
+            background.start(self.app.callbacks, work, finish, lambda error: finish(Planned(error=error)), rests=True)
 
     def finish(self, request, who, made_from, planned):
         if not self.working.finish(request):

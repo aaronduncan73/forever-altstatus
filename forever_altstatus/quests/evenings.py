@@ -129,5 +129,6 @@ def fork(state):
         setattr(other, name, set(getattr(state, name)))
     for name in ("waiting", "tough", "group"):
         setattr(other, name, list(getattr(state, name)))
+    other.answers = dict(state.answers)
     other.journey = state.journey.fork()
     return other

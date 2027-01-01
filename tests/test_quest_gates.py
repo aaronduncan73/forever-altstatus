@@ -98,5 +98,22 @@ class Reach(unittest.TestCase):
         self.assertEqual(self.reach(q1=quest(exclusive=[2]), q2=quest(exclusive=[1])), [1, 2])        # either of them, so both can be reached
 
 
+class WhateverIsDone(unittest.TestCase):
+    def test_it_agrees_with_the_full_answer(self):
+        """A route asks the short way for every quest. Each change is tried with each level and each state of the other quest (2)."""
+        changes = [{}, {"gate": False}, {"gate": ("Needs Fishing",)}, {"req": 12}, {"max_level": 9}, {"pre_all": [2]}, {"pre_any": [2]},
+                   {"parent": 2}, {"start_with": 2}, {"exclusive": [2]}, {"until": 2}, {"breadcrumb_for": 2}]
+        settled = 0
+        for change in changes:
+            for level in (8, 10, 12):
+                short = rules.whatever_is_done(change, level)
+                settled += short is not None
+                for done, active in ((set(), set()), ({2}, set()), (set(), {2})):
+                    full = rules.status(1, change, level, done, active) == "open"
+                    with self.subTest(change=change, level=level, done=done, active=active):
+                        self.assertIn(short, (None, full))
+        self.assertEqual(settled, 15)                # the first five, at three levels: nothing else is needed for those
+
+
 if __name__ == "__main__":
     unittest.main()

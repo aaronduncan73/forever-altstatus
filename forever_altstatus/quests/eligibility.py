@@ -1,4 +1,5 @@
 """Character gates and quest progress. No reward, route or display preferences."""
+from forever_altstatus.turns import rest
 
 
 def matches(q, class_bit, race_bit):
@@ -74,6 +75,20 @@ def status(qid, q, level, done, active=(), *, fits=True):
     return "open"
 
 
+def whatever_is_done(q, level):
+    """Is a quest open at this level (True) or not (False), whichever others are done or in the log? None: it depends on them."""
+    if unavailable(q, level) or q.get("gate") or (level and (q.get("req") or 0) > level):
+        return False
+    return None if depends_on(q) else True
+
+
+def depends_on(q):
+    """The other quests that can open or close this one, by being done or in the log."""
+    others = {*(q.get("pre_all") or ()), *(q.get("pre_any") or ()), *(q.get("exclusive") or ()),
+              *(q.get(key) for key in ("parent", "start_with", "until", "breadcrumb_for"))}
+    return {i for i in others if i}
+
+
 def chain_state(state, kind, target, choices, done, active):
     """Decorate an eligibility answer for optional and alternative branches."""
     if state in ("done", "log"):
@@ -96,6 +111,7 @@ def conflict(records, a, b):
 
 def potential(qid, q, level, done, active, fits):
     """Can this appear in a future chain? Gates with a reason remain explainable."""
+    rest()
     if qid in done or q["repeatable"] or not q["starter"]:
         return False
     if unavailable(q, level) or not fits(qid):
@@ -115,6 +131,7 @@ def reachable(records, fits, level, done, active, above):
     reach = set(done)
     while True:
         before = len(counted)
+        rest()
         for qid, q in todo.items():
             if qid not in counted and prerequisites_met(q, reach):
                 counted.add(qid)

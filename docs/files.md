@@ -358,6 +358,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `screen.py` | How much larger this screen shows everything. Every distance in a window or a map picture goes through its `dense()`. |
 | `purses.py` | Whose gold pays for training and savings, with each coin counted once. |
 | `stocks.py` | Reagents, tools and ammunition: who uses them up, and when they are low. |
+| `turns.py` | Short rests for long work beside the window, so that the window gets its turn. |
 | `usedup.py` | Food, potions and scrolls: when a character has outgrown one, and who can use it. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/places.py` | What one place is worth: which of its upgrades go together, and which help today. |
