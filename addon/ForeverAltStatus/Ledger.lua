@@ -30,7 +30,7 @@ function L.Bucket(t, key, limit)
         counts[t] = n + 1
         t[key] = {}
     end
-    t[key].at = now()
+    t[key].at = L.data.session.at or now()
     return t[key]
 end
 
@@ -88,10 +88,11 @@ end
 
 function L.Book()
     local t = L.Clock()
-    local dt, state = math.max(0,t-L.last), mode()
+    if t==L.last then return end
+    local dt, state = t-L.last, mode()
     L.last = t
+    if dt<=0 then return end
     L.data.session.at = now()
-    if dt == 0 then return end
     L.Add("s", state, dt)
     if state == "fight" or state == "way" or state == "still" then
         L.play = L.play + dt

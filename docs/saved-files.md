@@ -101,7 +101,9 @@ If chat omits the rested amount, half the XP is inferred only for a solo kill ma
 one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a
 corroborating party kill, since quest hand-ins can produce the same message. The bar decides the total.
 `mobs` keeps up to 3,000 creature aggregates. `samples` keeps 1,500 groups of up to 20 timed single-target
-fights. Deaths with no evidence of credit are separate from kills. `quests` has the last 2,000 hand-ins.
+fights. A death with the same creature ID as the target can be another spawn.
+Credit requires a party kill, matching kill XP, or an unambiguous solo loot confirmation.
+Unresolved deaths stay separate. `quests` has the last 2,000 hand-ins.
 The time between progress observations is shared between advancing quests. No pause while offline is charged.
 For four or more measured times the planner uses the median of the faster half, rounded down to a whole sample count.
 Only the existing quest timing format is shared.
@@ -111,5 +113,6 @@ checking Setup, `/fas clear test` removes just that test. Other recorded problem
 
 `money` uses signed copper. Mail and auctions reconcile the wallet separately. Only loot and quest money
 contribute to area income. Grey sales value is potential value only. Each of up to 512 zones keeps 300 distinct
-items with up to 64 subzones per item. A loot offer alone gives no receipt. Group loot needs a confirmed inventory
+items with up to 64 subzones per item. A loot offer alone gives no receipt. Solo loot can use a cleared
+slot plus a matching item message when inventory counts lag. Group loot needs a confirmed inventory
 increase. Unidentified sources remain separate from kills. Older readers can continue reading the earlier fields.

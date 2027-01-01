@@ -7,9 +7,9 @@ local deaths, lines, formats = {}, {}, {}
 local target, fight, pause
 
 local function creature(value)
-    if Num(value) then return value end
     local s = Str(value)
-    return s and tonumber(s:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-") or s:match("^(%d+)$"))
+    if not s then return Num(value) end
+    return tonumber(s:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-") or s:match("^(%d+)$"))
 end
 L.Creature = creature
 
@@ -41,14 +41,21 @@ end
 local function bonus(s) return s and tonumber(s:match("%d+")) or 0 end
 local function decode(msg)
     for _,fmt in ipairs(formats) do
-        local found = {msg:match(fmt.p)}
-        if found[1] then
-            local v = {}
-            for i,k in ipairs(fmt.order) do v[k]=found[i] end
-            local at = fmt.unnamed and 1 or 2
-            local amount = tonumber(v[at])
-            if amount then
-                return amount,fmt.rest and bonus(v[at+1]) or 0,fmt.group and bonus(v[#v]) or 0,fmt.unnamed
+        -- The normal two-field format is common. Avoid both capture
+        -- tables for that case, including reordered translations.
+        if #fmt.order==2 and not fmt.unnamed and not fmt.rest and not fmt.group then
+            local a,b=msg:match(fmt.p)
+            if a then return tonumber(fmt.order[1]==2 and a or b),0,0 end
+        else
+            local found = {msg:match(fmt.p)}
+            if found[1] then
+                local v = {}
+                for i,k in ipairs(fmt.order) do v[k]=found[i] end
+                local at = fmt.unnamed and 1 or 2
+                local amount = tonumber(v[at])
+                if amount then
+                    return amount,fmt.rest and bonus(v[at+1]) or 0,fmt.group and bonus(v[#v]) or 0,fmt.unnamed
+                end
             end
         end
     end
@@ -95,8 +102,8 @@ local function attach(d, line)
     line.mob,line.context=m,d.context
     L.Tag("kill",line.xp,line)
     m.xp,m.rest,m.group = m.xp+line.xp,m.rest+line.rest,m.group+line.group
-    L.Add("xp","rest",line.rest,d.context)
-    L.Add("xp","group",line.group,d.context)
+    if line.rest>0 then L.Add("xp","rest",line.rest,d.context) end
+    if line.group>0 then L.Add("xp","group",line.group,d.context) end
 end
 
 local function matchLine(d)
@@ -128,7 +135,7 @@ end
 
 local function death(party, first, second)
     if L.blocked or not L.area then return end
-    local id = creature(second) or creature(first)
+    local id = (party and creature(second)) or creature(first) or (not party and creature(second))
     if not id or id<=0 then return end
     local d
     for i=#deaths,1,-1 do
@@ -137,6 +144,7 @@ local function death(party, first, second)
         if old.id==id and old.party~=party and not old.paired then
             d=old
             d.paired=true
+            if party then d.t=L.last end
             break
         end
     end
@@ -144,9 +152,11 @@ local function death(party, first, second)
         d={id=id,t=L.last,party=party,context=fight and fight.context or L.Context(),target=fight and fight.target or target}
         A.Append(deaths,d,20)
     end
-    -- A nearby UNIT_DIED alone is not ours. A solo grey target can have no XP line.
+    -- A target ID identifies the species, not an individual spawn. A neighbour
+    -- can kill another of the same kind while we are still fighting ours.
+    -- PARTY_KILL also covers personal grey kills without an XP message.
     local recent=lines[#lines]
-    if party or (fight and fight.id==id) or (recent and not recent.unnamed and L.last-recent.t<=1.5) then
+    if party or (recent and not recent.unnamed and L.last-recent.t<=1.5) then
         count(d)
     elseif not d.mob and not d.pending then
         d.pending=true
@@ -154,17 +164,19 @@ local function death(party, first, second)
     end
 end
 
--- An NPC actually looted by this character corroborates a recent untagged
--- death. Only match the newest event for this creature in this area.
+-- A receipt can support an otherwise unconfirmed death. It may also be
+-- from a previously credited corpse of this kind. Never credit it twice.
 function L.Confirm(id)
+    local candidate
     for i=#deaths,1,-1 do
         local d=deaths[i]
-        if L.last-d.t>10 then return end
+        if L.last-d.t>10 then break end
         if d.id==id and d.context.area==L.area then
-            if d.pending then count(d) end
-            return
+            if d.mob or candidate then return end
+            candidate=d
         end
     end
+    if candidate then count(candidate) end
 end
 
 local function xp(msg)
@@ -174,13 +186,20 @@ local function xp(msg)
     -- Quest hand-ins also fire XP chat, before or after QUEST_TURNED_IN.
     -- Unnamed text alone is never evidence that a nearby death was ours.
     local line={xp=amount,rest=rest,group=group,t=L.last,unnamed=unnamed}
+    -- Nearby deaths can straddle the credit event in the same frame.
+    -- Prefer an unpaid party kill, even if another death arrived later.
+    local fallback
     for i=#deaths,1,-1 do
         local d=deaths[i]
         if L.last-d.t>1.5 then break end
-        if not d.paid and (not unnamed or d.party or d.paired) then
-            count(d)
-            if not d.paid then attach(d,line) return end
+        if not d.paid then
+            if d.party or d.paired then attach(d,line) return end
+            if not unnamed and not fallback then fallback=d end
         end
+    end
+    if fallback then
+        count(fallback)
+        if not fallback.paid then attach(fallback,line) return end
     end
     A.Append(lines,line,20)
 end

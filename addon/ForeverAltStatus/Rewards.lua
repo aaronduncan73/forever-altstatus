@@ -80,8 +80,28 @@ local function received(s,n,ctx)
     part[s.kind]=(part[s.kind] or 0)+n
 end
 
--- Some bag counts settle after LOOT_CLOSED. Recheck once on the next bag
--- update or window. Never apply the same increase to two slots or two windows.
+-- On this client a bag update can precede the actual change in item count.
+-- Solo only, an item link matching a cleared slot corroborates a receipt.
+-- Group chat can be about somebody else and always needs a bag increase.
+local function lootMessage(msg)
+    local w=loot or pending
+    if not w or w.group or not Str(msg) or (w.closed and L.last-w.closed>2) then return end
+    local id=tonumber(msg:match("item:(%d+)"))
+    if not id then return end
+    for _,s in pairs(w.slots) do
+        if s.id==id and not s.message then
+            s.message=true
+            if w.closed and s.cleared then
+                received(s,s.n-(s.booked or 0),w.ctx)
+                s.booked=s.n
+            end
+            return
+        end
+    end
+end
+L.On("CHAT_MSG_LOOT",lootMessage)
+
+-- Never apply the same increase to two slots or two windows.
 local function receipts(window)
     local delta,wait={},false
     for id,before in pairs(window.before) do
@@ -92,9 +112,10 @@ local function receipts(window)
         local n=delta[s.id]
         if n then
             local got=math.min(s.n,n)
+            delta[s.id]=n-got
+            if s.cleared and s.message and not window.group then got=s.n end
             received(s,got-(s.booked or 0),window.ctx)
             s.booked=math.max(s.booked or 0,got)
-            delta[s.id]=n-got
             if s.cleared and got<s.n then wait=true end
         elseif s.cleared and not window.group and not s.booked then
             received(s,s.n,window.ctx)
@@ -104,21 +125,25 @@ local function receipts(window)
     return wait
 end
 
+local function recheck()
+    if pending and (L.Clock()-pending.closed>2 or not receipts(pending)) then pending=nil end
+end
+
 function L.Flush()
-    local prior=pending
+    recheck()
     pending=nil
-    if prior and L.last-prior.closed<=2 then receipts(prior) end
 end
 
 local function close()
     if not loot then return end
     if loot.creature then
-        L.Confirm(loot.creature)
+        if loot.taken then L.Confirm(loot.creature) end
         L.looted=L.looted+1
     end
     if receipts(loot) then
         loot.closed=L.last
         pending=loot
+        if C_Timer and C_Timer.After then A.Soon("loot receipts",recheck,0.5) end
     end
     loot=nil
 end
@@ -199,12 +224,15 @@ L.On("CHAT_MSG_MONEY",function()
     end
     cash=L.last
 end)
-L.On("BAG_UPDATE_DELAYED",L.Flush)
+L.On("BAG_UPDATE_DELAYED",recheck)
 L.On("PLAYER_MONEY",money)
 L.On("UNIT_SPELLCAST_SUCCEEDED",spell)
 L.On("LOOT_READY",opened)
 L.On("LOOT_OPENED",opened)
 L.On("LOOT_SLOT_CLEARED",function(i)
-    if loot and Num(i) and loot.slots[i] then loot.slots[i].cleared=true end
+    if loot and Num(i) then
+        if not loot.group then loot.taken=true end
+        if loot.slots[i] then loot.slots[i].cleared=true end
+    end
 end)
 L.On("LOOT_CLOSED",close)

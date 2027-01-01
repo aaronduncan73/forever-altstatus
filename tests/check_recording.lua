@@ -111,7 +111,15 @@ assert(r.xp.quest==5 and r.xp.other==0 and L.data.quests[3].seconds==0)
 balance=balance+50 send("PLAYER_MONEY")
 for _=1,25 do
     clock=clock+2 actions.FIGHT()
-    clock=clock+4 send("UNIT_DIED",75) actions.CALM()
+    -- Two bystanders kill the same species. Only the party event gives us
+    -- a grey kill. The matching death may arrive before or after it.
+    clock=clock+2 send("UNIT_DIED",75)
+    clock=clock+1.5 send("UNIT_DIED",75)
+    clock=clock+0.5
+    if _%2==0 then send("UNIT_DIED",75) end
+    send("PARTY_KILL",75)
+    if _%2==1 then send("UNIT_DIED",75) end
+    actions.CALM()
 end
 assert(r.kills==25 and L.data.samples["7:12:-2"].n==20)
 send("UNIT_DIED",76)
@@ -144,6 +152,21 @@ holding=holding+2
 send("BAG_UPDATE_DELAYED")
 send("BAG_UPDATE_DELAYED")
 assert(part.kill==4)
+-- Delayed inventory and duplicate close events. A group member's message
+-- or a full bag must not become our receipt.
+send("CHAT_MSG_LOOT","|Hitem:100:0|h[Cloth]|h")
+assert(part.kill==4)
+group=false receive(0)
+send("LOOT_CLOSED")
+send("BAG_UPDATE_DELAYED")
+send("CHAT_MSG_LOOT","|Hitem:100:0|h[Cloth]|h")
+send("CHAT_MSG_LOOT","|Hitem:100:0|h[Cloth]|h")
+holding=holding+2 send("BAG_UPDATE_DELAYED")
+assert(part.kill==6)
+send("LOOT_READY")
+send("LOOT_CLOSED")
+send("CHAT_MSG_LOOT","|Hitem:100:0|h[Cloth]|h")
+assert(part.kill==6)
 clock=clock+3 coins(42) send("CHAT_MSG_MONEY")
 clock=clock+3 send("CHAT_MSG_MONEY") coins(8)
 assert(r.money.loot==50 and L.area.money.loot==50)
@@ -177,8 +200,13 @@ assert(L.current.xp.kill==100 and (L.current.xp.other or 0)==0)
 assert(not r.xp.rest or r.xp.rest==0)
 clock=clock+3 pool=200 send("UPDATE_EXHAUSTION")
 actions.FIGHT()
+local credited=L.kills
+send("UNIT_DIED",75)
+clock=clock+0.2
 send("PARTY_KILL",75)
+send("UNIT_DIED",75)
 send("CHAT_MSG_COMBAT_XP_GAIN","Boar: 36 XP.")
+assert(L.kills==credited+1)
 xp,pool=xp+36,pool-36
 send("PLAYER_XP_UPDATE","player")
 actions.CALM()
