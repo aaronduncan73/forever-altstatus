@@ -192,6 +192,12 @@ def _rows(value, limit):
     return [r for r in islice(value, limit) if isinstance(r, dict)]
 
 
+def _list(value, limit):
+    """A Lua list arrives as a list, or as {1: ..., 2: ...}."""
+    value = list(value.values()) if isinstance(value, dict) else value
+    return value[:limit] if isinstance(value, list) else []
+
+
 def _number(value, minimum=0, maximum=10**14):
     return type(value) in (int, float) and minimum <= value <= maximum
 
@@ -210,13 +216,17 @@ def _metrics(row, keys, signed=False):
     return {k: row[k] for k in keys.split() if _number(row.get(k), -10**14 if signed else 0)}
 
 
+STATES = "fight way still town dead flight away"
+ORIGINS = "kill quest other rest group"
+
+
 def _times(rows):
     for r in _rows(rows, 1500):
         if not _id(r.get("level")) or r["level"] > 60 or not _number(r.get("map")):
             continue
         yield dict(level=r["level"], map=r["map"], zone=_text(r.get("zone")), part=_text(r.get("part")),
-                   s=_metrics(r.get("s"), "fight way still town dead flight away"),
-                   xp=_metrics(r.get("xp"), "kill quest other rest group"),
+                   s=_metrics(r.get("s"), STATES),
+                   xp=_metrics(r.get("xp"), ORIGINS),
                    money=_metrics(r.get("money"), "loot quest vendor repair purchase training flight other mail auction", True),
                    **_metrics(r, "kills deaths grey at uncertain"))
 
@@ -255,6 +265,23 @@ def _items(zones):
                     yield dict(map=zone, id=item, part=_text(part), amounts=amounts)
 
 
+def _part(row):
+    """One part of a dungeon run: the character's level and the party stayed the same."""
+    levels = [n if type(n) is int and 0 <= n <= 63 else 0 for n in _list(row.get("party"), 4)]
+    mobs = row.get("mobs") if isinstance(row.get("mobs"), dict) else {}
+    return dict(level=row["level"], party=levels, s=_metrics(row.get("s"), STATES), xp=_metrics(row.get("xp"), ORIGINS),
+                mobs={level: _metrics(mob, "n xp") for level, mob in islice(mobs.items(), 80) if type(level) is int and 0 <= level <= 63},
+                **_metrics(row, "kills deaths"))
+
+
+def _runs(rows):
+    for r in _rows(rows, 100):
+        parts = [p for p in _rows(r.get("parts"), 20) if _id(p.get("level")) and p["level"] <= 60]
+        if _id(r.get("map")) and _number(r.get("start"), 1, 4102444800) and parts:
+            yield dict(name=_text(r.get("name")), partial=bool(r.get("partial")), bosses=[b for b in _list(r.get("bosses"), 50) if _id(b)],
+                       parts=[_part(p) for p in parts], **_metrics(r, "map difficulty start at outside"))
+
+
 def _session(row):
     row = row if isinstance(row, dict) else {}
     return dict(rows=list(_times(row.get("rows"))), **_metrics(row, "start at ms calls killMs killCalls"))
@@ -267,6 +294,7 @@ def _ledger(data):
                 rows=list(_times(data.get("rows"))), areas=list(_times(data.get("areas"))),
                 mobs=list(_combat(data.get("mobs"), 3000)), samples=list(_combat(data.get("samples"), 1500, True)),
                 quests=list(_handins(data.get("quests"))), items=list(_items(data.get("zones"))),
+                runs=list(_runs(data.get("runs"))),
                 **_metrics(data, "hearthReady"))
 
 

@@ -126,6 +126,23 @@ as at least 30 seconds for planning. Only the existing quest timing format is sh
 When a profession gains a skill point, the addon reads the known recipes' difficulty while the
 window is available. Full schematic scans after crafting stay batched at 30 seconds.
 
+### Dungeon runs
+
+The program can read `ledger.runs`, which the companion addon doesn't write yet
+([#66](https://github.com/aaronduncan73/forever-altstatus/issues/66)). It is a list, the oldest first:
+
+| Field | What it is |
+|---|---|
+| `map`, `name`, `difficulty` | The instance's ID, its name as the game says it, and its difficulty. |
+| `start`, `at` | `time()` at the first entry, and at the last moment inside. |
+| `outside` | Seconds outside between entry and the last exit. |
+| `partial` | True when a stretch wasn't seen, or it isn't certain that it was one run. |
+| `bosses` | Creature IDs of the bosses that died. The program knows which one is last. |
+| `parts` | A new one whenever the character's level or the party changes: `level`, `party` (the others' levels, 0 when unknown), `s` and `xp` as in `rows`, `kills`, `deaths`, and `mobs` = { [creature level] = { n, xp } }. |
+
+It holds no names of players. `dungeonruns.py` divides all the XP by all the active time. It takes two whole runs at a similar
+level before they may change advice.
+
 For a reversible diagnostic check, use `/fas test error`, then `/fas status`. After saving and
 checking Setup, `/fas clear test` removes just that test. Other recorded problems are preserved.
 

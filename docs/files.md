@@ -409,6 +409,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
 | `ingame.py` | The to-do list in the shape in which the companion addon shows it. |
+| `quests/dungeonruns.py` | What a character's own runs of a dungeon gave: the time they took and their XP an hour. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
 | `quests/eligibility.py` | Character gates and quest progress. |
