@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-Update the companion addon to version 1.23.0. The program offers **Update addon** when it starts.
-
 - **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
   seen in the current version. If the problem persists, it appears again.
 
