@@ -96,7 +96,9 @@ Open Characters → a character → Last session for the most recent saved break
 
 Each character owns a `ledger`. Its `rows` and `session.rows` use map and level as keys. Each has at most
 1,500 rows, as does `areas` with the subzone added. A UI reload resumes the session. A new login starts a new session but keeps
-the time, kills and drop observations already attributed to up to 40 open quests. AFK seconds
+the time, kills and drop observations already attributed to up to 40 open quests. Play and kills
+since the last progress carry forward to the next progress or hand-in, limited to the interval
+since acceptance. They do not increase the new session's totals. AFK seconds
 are part of the clock but excluded from play. Kill XP includes rested and group bonuses.
 If chat omits the rested amount, half the XP is inferred only for a solo kill matching
 one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a

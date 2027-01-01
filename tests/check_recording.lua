@@ -318,6 +318,39 @@ assert(not L.active[33])
 event("QUEST_ACCEPTED",33)
 clock=clock+5 event("QUEST_TURNED_IN",33,0,0)
 assert(history[#history].seconds==5 and history[#history].complete)
+-- The walk after the last objective is still unassigned at logout.
+-- Include it exactly once, even if we never observed an objective change.
+local function overnight(id, progressed)
+    clock=clock+60 L.Book()        -- time and kills before acceptance do not count
+    L.kills=L.kills+1
+    event("QUEST_ACCEPTED",id)
+    if progressed then
+        clock=clock+300
+        L.kills=L.kills+2
+        ns.Progress({}, {[id]=progress}, {})
+        clock=clock+600
+    else
+        clock=clock+900
+    end
+    L.kills=L.kills+1
+    relog()
+    clock=clock+30 event("QUEST_TURNED_IN",id,0,0)
+    assert(L.play==30 and L.kills==0 and L.current.s.still==30)
+    return history[#history]
+end
+local delivery=overnight(34,false)
+local walk=overnight(35,true)
+assert(delivery.seconds==930 and walk.seconds==930,
+       "expected 930 each, got "..delivery.seconds.." and "..walk.seconds)
+assert(delivery.complete and delivery.kills==1 and walk.complete and walk.kills==3)
+
+-- A second logout must not reset or double the unassigned interval.
+event("QUEST_ACCEPTED",36)
+clock=clock+100 relog()
+clock=clock+40 relog()
+clock=clock+10 event("QUEST_TURNED_IN",36,0,0)
+assert(history[#history].seconds==150 and L.play==10)
+
 local earlier={}
 for id=100,149 do earlier[id]=progress end
 ns.Progress({},earlier,{})

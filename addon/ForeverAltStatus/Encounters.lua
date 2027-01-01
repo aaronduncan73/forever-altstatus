@@ -213,8 +213,8 @@ L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
 
 local mark, killed = 0,0
 local function reset() mark,killed=L.play,L.kills end
--- A reload continues one evening. A fresh login keeps only the work
--- already assigned to each open quest and starts new interval counters.
+-- A reload continues one evening. A fresh login starts new counters
+-- but still owes the next advancing quest the interval since last progress.
 function L.Suspend()
     local pending = {play=L.play,kills=L.kills,looted=L.looted,mark=mark,
                      killed=killed,quests={}}
@@ -234,12 +234,14 @@ function L.Resume(p, continuing)
         L.play,L.kills,L.looted=p.play,p.kills,p.looted
         mark,killed=p.mark,p.killed
     else
-        reset()
+        -- Move the baselines back by the unassigned play, never by wall time.
+        mark,killed=L.play-(p.play-p.mark),L.kills-(p.kills-p.killed)
     end
     L.active={}
     for _,q in ipairs(p.quests) do
         if not continuing then
-            q.start,q.first=q.start and 0,0
+            q.start=q.start and L.play-(p.play-q.start)
+            q.first=q.first and L.kills-(p.kills-q.first)
             q.lastLoot,q.firstLoot=0,0
         end
         L.active[q.id]=q
