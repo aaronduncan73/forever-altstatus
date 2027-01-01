@@ -65,6 +65,8 @@ contract**: change it together with the code on both sides.
 | `Storage.lua` | Layout 2, the three cheapest quotes for each item, error counts and size limits. |
 | `Ledger.lua` | Per-character time in each state, the XP bar, hearth readiness and the most recent session. |
 | `Encounters.lua` | Kills, with their XP, and samples of fights. |
+| `DungeonBossIDs.lua` | Creature IDs for known dungeon bosses from the bundled AtlasLoot data. |
+| `DungeonRuns.lua` | Party-instance visits, bosses and anonymous level breakdowns. |
 | `QuestTimes.lua` | How much play each quest took, from being taken to the hand-in, and which creatures dropped its items. |
 | `Rewards.lua` | Money by source and recognised loot receipts, without auction prices. |
 | `Walks.lua` | Recording a walk with `/fas walk`. |
@@ -129,7 +131,7 @@ window is available. Full schematic scans after crafting stay batched at 30 seco
 
 ### Dungeon runs
 
-The program can read `ledger.runs`, which the companion addon doesn't write yet
+Companion 1.23.0 records up to 100 party-instance visits per character in `ledger.runs`
 ([#66](https://github.com/aaronduncan73/forever-altstatus/issues/66)). It is a list, the oldest first:
 
 | Field | What it is |
@@ -140,6 +142,17 @@ The program can read `ledger.runs`, which the companion addon doesn't write yet
 | `partial` | True when a stretch wasn't seen, or it isn't certain that it was one run. |
 | `bosses` | Creature IDs of the bosses that died. The program knows which one is last. |
 | `parts` | A new one whenever the character's level or the party changes: `level`, `party` (the others' levels, 0 when unknown), `s` and `xp` as in `rows`, `kills`, `deaths`, and `mobs` = { [creature level] = { n, xp } }. |
+
+The last row may have a `resume` checkpoint for the next login. Logging out inside pauses the clock.
+A death or merchant visit outside keeps the run together. Other short re-entries are marked partial when a reset is
+uncertain. A matching reset confirmation or 30 minutes outside ends the visit. A first observation already inside
+without a matching checkpoint is partial. Offline time never contributes to active, away or outside seconds.
+
+The recorder reuses the ledger's time and XP categories. Rested and group bonuses are included in kill XP.
+A part holds up to four other levels, sorted with duplicates, and up to 80 mob level buckets. A missing spawn match
+uses level 0. Up to 20 parts and 50 unique boss IDs are saved. Reaching a limit and losing detail marks the run
+partial. Boss IDs come from credited kills matched to observed boss units or the [bundled dungeon IDs](../data/atlasloot/NOTICE.txt).
+Encounter numbers are not creature IDs. A missing boss signal may leave a real clear unconfirmed.
 
 It holds no names of players. `dungeonruns.py` divides all the XP by all the active time. It takes two whole runs at a similar
 level before they may change advice.

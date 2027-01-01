@@ -51,6 +51,32 @@ for i=1,math.max(limits.open,limits.pieces)+3 do
     if i>limits.open-1 then send("QUEST_REMOVED",i) end
 end
 ns.Progress({},{[9001]={},[9002]={}},{}) -- older, untracked quests also compete for space
+-- Use the instance ID, independent of the current outdoor map.
+g.kind="party"
+for i=1,limits.runs+2 do
+    g.instance=i
+    step()
+end
+local run=data.runs[#data.runs]
+local first=run.parts[1]
+for i=1,limits.bosses+2 do
+    g.guids={boss1="Creature-0-0-1-2-"..(90000+i).."-b"}
+    send("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
+    send("PARTY_KILL",90000+i)
+end
+-- Level 0 and 1..63 are all the reader accepts. Exercise eviction
+-- pressure below that domain as well as checking the production ceiling.
+assert(limits.mobLevels==80)
+limits.mobLevels=60
+for i=1,limits.mobLevels+2 do
+    g.mob,g.npc=i,80000+i
+    send("PLAYER_TARGET_CHANGED")
+    send("PARTY_KILL","player",UnitGUID("target"))
+end
+for i=1,limits.runParts+2 do
+    g.group={i}
+    send("GROUP_ROSTER_UPDATE")
+end
 assert(not ForeverAltStatusDB.errors)
 for i=1,52 do ns.Run("test"..i,error,"test",0) end
 send("PLAYER_LOGOUT")
@@ -68,6 +94,11 @@ full("rows",data.session.rows)
 full("items",data.zones[g.map].items)
 full("parts",data.zones[g.map].items[item].parts)
 local pending=data.session.pending
+full("runs",data.runs)
+full("bosses",run.bosses)
+full("runParts",run.parts)
+full("mobLevels",first.mobs)
+assert(run.partial and data.runs[1].map==3)
 full("open",pending.quests)
 full("pieces",pending.pieces)
 for _,q in ipairs(pending.quests) do if q.sources then full("sources",q.sources) end end
@@ -82,7 +113,11 @@ end
 local function verify()
     audit(ForeverAltStatusDB,{chars=true,quotes=true,categories=true,trainers=true,vendor=true,errors=true})
     audit(ns.Me(),{ledger=true})
-    audit(data,{session=true,kept=true,rows=true,areas=true,mobs=true,quests=true,samples=true,zones=true})
+    audit(data,{session=true,kept=true,rows=true,areas=true,mobs=true,quests=true,samples=true,zones=true,runs=true})
+    for _,r in ipairs(data.runs) do
+        audit(r,{bosses=true,parts=true,resume=true})
+        for _,p in ipairs(r.parts) do audit(p,{mobs=true,party=true,s=true,xp=true}) end
+    end
     audit(data.session,{rows=true,pending=true})
     audit(pending,{pieces=true,quests=true})
     for _,rows in ipairs({data.rows,data.session.rows,data.areas}) do

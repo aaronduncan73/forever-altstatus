@@ -65,7 +65,9 @@ local function decode(msg)
 end
 
 local function aim()
-    local id = creature(Safe(UnitGUID,"target"))
+    local guid = Safe(UnitGUID,"target")
+    local id = creature(guid)
+    if L.runPart then L.DungeonTarget("target",guid) end
     if id then
         target = {id=id,level=Num(Safe(UnitLevel,"target")),name=Str(Safe(UnitName,"target"))}
         if fight and fight.id ~= id then fight.multiple=true end
@@ -102,7 +104,7 @@ end
 local function attach(d, line)
     d.paid=true
     local m = d.mob
-    line.mob,line.context=m,d.context
+    line.mob,line.context,line.runMob=m,d.context,d.runMob
     L.Tag("kill",line.xp,line)
     m.xp,m.rest,m.group = m.xp+line.xp,m.rest+line.rest,m.group+line.group
     if line.rest>0 then L.Add("xp","rest",line.rest,d.context) end
@@ -130,6 +132,7 @@ local function count(d)
         m.id,m.map,m.part,m.level,m.diff=d.id,c.map,c.area.part,c.level,diff
     end
     d.mob,m.n = m,m.n+1
+    if c.runPart then d.runMob=L.DungeonKill(c.runPart,d.id,d.guid) end
     L.Add(nil,"kills",1,c)
     L.kills=L.kills+1
     if fight and fight.context == c then fight.n,fight.diff=fight.n+1,diff end
@@ -140,11 +143,17 @@ local function death(party, first, second)
     if L.blocked or not L.area then return end
     local id = (party and creature(second)) or creature(first) or (not party and creature(second))
     if not id or id<=0 then return end
+    local guid
+    if L.runPart then
+        guid=party and Str(second) or Str(first)
+        if not guid or not guid:find("^Creature%-") then guid=nil end
+    end
     local d
     for i=#deaths,1,-1 do
         local old=deaths[i]
         if L.last-old.t>SAME_KILL then break end
-        if old.id==id and old.party~=party and not old.paired then
+        if old.id==id and old.party~=party and not old.paired
+                and (not guid or not old.guid or guid==old.guid) then
             d=old
             d.paired=true
             if party then d.t=L.last end
@@ -152,9 +161,12 @@ local function death(party, first, second)
         end
     end
     if not d then
-        d={id=id,t=L.last,party=party,context=fight and fight.context or L.Context(),target=fight and fight.target or target}
+        local context=fight and fight.context
+        if not context or context.runPart~=L.runPart then context=L.Context() end
+        d={id=id,t=L.last,party=party,context=context,target=fight and fight.target or target}
         A.Append(deaths,d,20)
     end
+    if guid then d.guid=guid end
     -- A target ID identifies the species, not an individual spawn. A neighbour
     -- can kill another of the same kind while we are still fighting ours.
     -- PARTY_KILL also covers personal grey kills without an XP message.

@@ -12,8 +12,17 @@ function time() return 1800000000+game.t end
 function GetTime() return game.t end
 function UnitClass() return "Mage","MAGE" end
 function UnitName(unit) return unit=="player" and "Test" or "Creature" end
-function UnitGUID(unit) if unit=="target" then return "Creature-0-0-1-2-"..game.npc.."-a" end end
-function UnitLevel(unit) return unit=="player" and game.level or game.mob end
+function UnitGUID(unit)
+    if unit=="target" then return "Creature-0-0-1-2-"..game.npc.."-a" end
+    return game.guids and game.guids[unit]
+end
+function GetInstanceInfo() return "The Sunken Pantry",game.kind,game.diff or 1,nil,nil,nil,nil,game.instance end
+function GetNumSubgroupMembers() return #(game.group or {}) end
+function UnitLevel(unit)
+    if unit=="player" then return game.level end
+    if unit:match("^party%d$") then return game.group[tonumber(unit:sub(6))] end
+    return game.mob
+end
 function UnitXP() return game.xp end
 function UnitXPMax() return game.maximum end
 function UnitIsAFK() return game.afk end
