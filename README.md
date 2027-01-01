@@ -78,9 +78,9 @@ time. **Help > Setup check** says which ones are missing, and what each is for.
 
 | Addon | What it adds |
 |:---|:---|
-| **Forever Alt Status** | **The one you need**, also called the companion addon. It notes everything about your characters: levels, gold, gear, bags, bank, mail, quests, professions, reputations and more. It also shows your [to-do list in the game](docs/addons.md#your-to-do-list-in-the-game): type `/fas`. |
+| **Forever Alt Status** | **The one you need**, also called the companion addon. It notes everything about your characters: levels, gold, gear, bags, bank, mail, quests, professions, reputations and more. It also records where your play goes: time, XP, gold, and how long each quest took. Type `/fas` for your [to-do list in the game](docs/addons.md#your-to-do-list-in-the-game). |
 | [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | Auction house prices, for **Market**, for what your things are worth, and for gear that is for sale. Do a full scan at the auction house, then log out. |
-| [**Questie**](https://www.curseforge.com/wow/addons/questie) | How long your quests really took, and more about each quest. |
+| [**Questie**](https://www.curseforge.com/wow/addons/questie) | More about each quest, and how long your quests took before the program's own addon began to time them. |
 | [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | More for **Dungeons** and **Raids**: what each boss does, more detailed maps, and the walking paths to entrances. |
 | [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | What drops in dungeons and raids. The program has a list of its own, and reads this one when it is there, as it may be newer. |
 | [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) | Characters that only Altoholic has seen show as well. |
@@ -95,9 +95,9 @@ everyone.
 
 | Tab | What it's for |
 |:---|:---|
-| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold. The **to-do list** has quests to hand in, the next quests to do, training, mail that runs out, and what one character can send another. |
+| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold, and where the time, XP and gold of each one's **last session** went. The **to-do list** has quests to hand in, the next quests to do, training, mail that runs out, and what one character can send another. |
 | [Equipment](docs/tabs.md#equipment) | What a character wears, and upgrades from quests, dungeons, crafting and the auction house. |
-| [Zones](docs/tabs.md#zones) | Where to quest next, and **What next?** for a route of quest stops. Both count the XP and the time of the kills, and with Questie they learn from your own play. |
+| [Zones](docs/tabs.md#zones) | Where to quest next, and **What next?** for a route of quest stops. Both count the XP and the time of the kills, and they learn from how long quests took you. |
 | [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, and maps with routes. Strategies that you can make your own, what to bring, and whether a dungeon beats questing. |
 | [Professions](docs/tabs.md#professions) | Everyone's professions and recipes, and the cheapest way to level one. |
 | [Reputation & skills](docs/tabs.md#reputation--skills) | Standing with each faction, what it unlocks, and weapon skills. |
@@ -162,6 +162,7 @@ folder it only writes its own addon and your to-do list.
 - **It offers quests you have done:** use **Data > Install companion addon**, then log that character in and out.
 - **Auction prices are missing or old:** do a full scan with Auctionator, then log out or type `/reload`.
 - **A tab is empty:** it says what fills it, and what to do in the game.
+- **Something isn't recorded:** **Help > Setup check** lists what went wrong in the program's addon, and copies it for a report.
 - **Two buttons on the Windows taskbar, or a blank one:** unpin the old one, open the program from the Start menu, and
   pin that.
 - **Anything else:** use **Help > Report a problem...** to make a report without your account and character names, and to

@@ -104,6 +104,10 @@ together if you have Alts Forever, which keeps a total for each day.
 In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
 alerts are cut short.
 
+**Last session**, on a character's page, shows where the time went since they last logged in: fighting, travelling, standing,
+at services, flying, dead, and away. Below that are the XP from quests and kills, the gold by where it came from, and each zone.
+A `/reload` carries on with the same session, and the next login starts a new one. It needs the companion addon, 1.21.0 or later.
+
 Click a character for a summary in the details panel: XP, professions and their next rank, **Spells to train**
 (the spells they can learn now and over the next ten levels, with a map to the nearest class trainer), bags,
 mail with days left, and their **quest log** by zone with each quest's step in its chain and who to hand it in
@@ -182,9 +186,11 @@ be done already.
 - **Hours** and **XP/hr** show how long a zone's quests should take and how fast they level you, kills included.
   Each quest is counted from what it asks for: 36 seconds a kill, half a minute for a thing to find, and the walk.
   A little under half of the creatures looted are expected to have what a quest wants. That is evened out with how
-  long the quest really took your own characters: the more of them did it, the more their times weigh. Questie notes
-  when each quest is taken and handed in. The time between is shared among the quests in the log, and breaks of
-  20 minutes or more are left out. Each quest in the list below shows its own **Kill XP**, **Time** and **XP/hr**
+  long the quest really took your own characters: the more of them did it, the more their times weigh.
+  The companion addon (1.21.0 or later) gives each stretch of play to the quest that moved on in it, and leaves out breaks,
+  flights, and time at vendors and other services. Its times go first. For other quests it's Questie, which notes when each
+  one is taken and handed in. The time between is shared among the quests in the log, and breaks of 20 minutes or more are
+  left out. Each quest in the list below shows its own **Kill XP**, **Time** and **XP/hr**
   too ("~" means that none of your characters has done it yet). A quest's own page says how long it should take and
   where that comes from: your characters, other players, or what the quest asks for.
 - **Data > Quest times...** swaps those times with other players. **Share...** lists how long each quest took your characters.
