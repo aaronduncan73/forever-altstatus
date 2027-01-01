@@ -194,10 +194,11 @@ local function login()
 end
 
 local function entering(_,reload)
-    if not (issecretvalue and issecretvalue(reload)) and reload and L.previous then
-        L.data.session = L.previous
-        if L.Resume then L.Resume(L.previous.pending) end
-        L.data.session.pending = nil
+    if L.previous then
+        local continuing = not (issecretvalue and issecretvalue(reload)) and reload
+        if continuing then L.data.session = L.previous end
+        if L.Resume then L.Resume(L.previous.pending, continuing) end
+        L.previous.pending = nil
     end
     L.previous = nil
     place()

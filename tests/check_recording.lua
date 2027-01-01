@@ -249,7 +249,7 @@ event("PLAYER_ENTERING_WORLD",false,true)
 assert(L.data.session==previous and not previous.pending)
 clock=clock+5
 event("QUEST_TURNED_IN",9,0,0)
-assert(L.data.quests[5].seconds==15)
+assert(L.data.quests[5].seconds==15 and L.data.quests[5].complete)
 
 -- Control notifications can see the old taxi flag in both directions.
 -- The fare can arrive in the same frame. Neither flight nor training
@@ -271,4 +271,59 @@ send("PLAYER_CONTROL_LOST")
 clock=clock+4 send("PLAYER_CONTROL_GAINED")
 clock=clock+1 L.Book()
 assert(travel.flight==20 and L.play==play+8)
+-- A fresh login resets the evening, not the work on accepted quests.
+local function relog()
+    event("PLAYER_LOGOUT")
+    local evening=L.data.session
+    -- Recreate the addon so none of its local counters survives logout.
+    frames,ns={},{}
+    for _,file in ipairs({"Storage","ForeverAltStatus","Ledger","Encounters","Rewards"}) do
+        assert(loadfile(folder..file..".lua"))("ForeverAltStatus",ns)
+    end
+    L=ns.Ledger
+    clock=clock+86400
+    L.events.PLAYER_LOGIN()
+    event("PLAYER_ENTERING_WORLD",true,false)
+    assert(L.data.session~=evening and not next(L.current.s))
+end
+event("QUEST_ACCEPTED",30)
+clock=clock+1200 L.Book()
+L.ObserveCorpse(103,{{name="Thread"}})
+L.kills=L.kills+2
+ns.Progress({[30]={goal(0,"Thread")}}, {[30]={goal(1,"Thread")}}, {})
+event("QUEST_ACCEPTED",31)
+clock=clock+90
+ns.Progress({}, {[31]=progress}, {})
+-- Already in the log at installation. Its start was never seen.
+ns.Progress({}, {[32]=progress}, {})
+-- Old pending rows may contain a start counter but no coverage marker.
+L.active[32].start=0
+relog()
+L.ObserveCorpse(103,nil)
+clock=clock+40 event("QUEST_TURNED_IN",30,0,0)
+local history=L.data.quests
+local saved=history[#history]
+assert(saved.seconds==1240,"expected 1240, got "..saved.seconds)
+assert(saved.complete and saved.kills==2 and saved.hits==1 and saved.looted==2)
+clock=clock+3 event("QUEST_TURNED_IN",31,0,0)
+assert(history[#history].seconds==93 and history[#history].complete)
+clock=clock+3 event("QUEST_TURNED_IN",32,0,0)
+assert(not history[#history].complete)
+assert(L.play==46 and L.kills==0)
+event("QUEST_ACCEPTED",33)
+clock=clock+60 ns.Progress({}, {[33]=progress}, {})
+event("QUEST_REMOVED",33)
+relog()
+assert(not L.active[33])
+event("QUEST_ACCEPTED",33)
+clock=clock+5 event("QUEST_TURNED_IN",33,0,0)
+assert(history[#history].seconds==5 and history[#history].complete)
+local earlier={}
+for id=100,149 do earlier[id]=progress end
+ns.Progress({},earlier,{})
+event("QUEST_ACCEPTED",99)
+relog()
+local count=0
+for _ in pairs(L.active) do count=count+1 end
+assert(count==40 and L.active[99].tracked)
 print("Recording, isolation, migration, timing, receipts and diagnostics passed.")

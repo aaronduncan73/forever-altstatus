@@ -1,6 +1,6 @@
 -- ledger.mobs aggregates creature/difference/area XP. ledger.samples stores sums
 -- over at most 20 single-target fights per map, player level and level difference.
--- ledger.quests is a FIFO of actual hand-ins. Only a UI reload resumes pending work.
+-- ledger.quests is a FIFO of actual hand-ins. Only full observations inform planning.
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local deaths, lines, formats = {}, {}, {}
@@ -213,21 +213,37 @@ L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
 
 local mark, killed = 0,0
 local function reset() mark,killed=L.play,L.kills end
--- Carry progress through /reload without charging time spent offline. A fresh
--- login starts a new session and ignores the previous snapshot.
+-- A reload continues one evening. A fresh login keeps only the work
+-- already assigned to each open quest and starts new interval counters.
 function L.Suspend()
     local pending = {play=L.play,kills=L.kills,looted=L.looted,mark=mark,
                      killed=killed,quests={}}
-    for _,q in pairs(L.active) do A.Append(pending.quests,q,40) end
+    -- At the limit, prefer observations that can still be used for planning.
+    for _,q in pairs(L.active) do
+        if not q.tracked then A.Append(pending.quests,q,40) end
+    end
+    for _,q in pairs(L.active) do
+        if q.tracked then A.Append(pending.quests,q,40) end
+    end
     L.data.session.pending=pending
 end
 
-function L.Resume(p)
+function L.Resume(p, continuing)
     if not p then return end
-    L.play,L.kills,L.looted=p.play,p.kills,p.looted
-    mark,killed=p.mark,p.killed
+    if continuing then
+        L.play,L.kills,L.looted=p.play,p.kills,p.looted
+        mark,killed=p.mark,p.killed
+    else
+        reset()
+    end
     L.active={}
-    for _,q in ipairs(p.quests) do L.active[q.id]=q end
+    for _,q in ipairs(p.quests) do
+        if not continuing then
+            q.start,q.first=q.start and 0,0
+            q.lastLoot,q.firstLoot=0,0
+        end
+        L.active[q.id]=q
+    end
 end
 
 local function active(id)
@@ -329,6 +345,7 @@ L.On("QUEST_ACCEPTED",function(a,b)
     local id=Num(b) or Num(a)
     if not id then return end
     local q=active(id)
+    q.tracked=true
     q.start,q.first,q.lastLoot,q.firstLoot=L.play,L.kills,L.looted,L.looted
 end)
 L.On("QUEST_REMOVED",function(id)
@@ -343,6 +360,8 @@ L.On("QUEST_TURNED_IN",function(id,amount,coins)
     if L.Reward then L.Reward(Num(coins)) end
     local q=active(id)
     split({q})
+    -- A scan alone cannot prove we saw acceptance, including old saves.
+    q.complete,q.tracked=q.tracked,nil
     q.level,q.at,q.xp=L.level,Num(Safe(time)),Num(amount)
     q.start,q.first,q.item,q.lastLoot=nil,nil,nil,nil
     q.sources,q.firstLoot=nil,nil

@@ -225,7 +225,7 @@ def _handins(rows):
     for r in _rows(rows, 2000):
         if (_id(r.get("id")) and _id(r.get("level")) and r["level"] <= 60 and
                 _number(r.get("seconds")) and _number(r.get("at"), 1, 4102444800)):
-            yield _metrics(r, "id level seconds at kills looted hits xp")
+            yield dict(_metrics(r, "id level seconds at kills looted hits xp"), complete=r.get("complete") is True)
 
 
 def _combat(rows, limit, sample=False):

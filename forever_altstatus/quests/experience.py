@@ -121,10 +121,10 @@ def quest_pace(journeys, quest_zone, gap=PACE_GAP, *, recordings=None):
 
 
 def recorded_times(recordings):
-    """Pool positive observations. Keep the original Took shape for sharing."""
+    """Only verified acceptance-to-hand-in timings can override Questie or be shared."""
     times = {}
     for ledger in recordings.values():
         for q in ledger["quests"]:
-            if q["seconds"] > 0:
+            if q.get("complete") is True and q["seconds"] > 0:
                 times.setdefault(q["id"], []).append(Took(q["seconds"], q["level"], q["at"]))
     return {qid: sorted(values, key=lambda t: t.when) for qid, values in times.items()}
