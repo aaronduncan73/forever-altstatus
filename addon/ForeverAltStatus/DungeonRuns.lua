@@ -82,7 +82,7 @@ local function bosses()
     for i=1,5 do L.DungeonTarget("boss"..i) end
 end
 
-local function targets()
+function L.DungeonTargets()
     L.DungeonTarget("target")
     for u in pairs(party) do L.DungeonTarget(u.."target") end
     bosses()
@@ -177,7 +177,7 @@ local function enter(id,name,diff)
         for _ in pairs(L.runPart.mobs) do n=n+1 end
         mobCount[L.runPart]=n
     end
-    targets()
+    L.DungeonTargets()
 end
 
 function L.DungeonPlace(kind)

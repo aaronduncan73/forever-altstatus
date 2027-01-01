@@ -82,7 +82,15 @@ end
 -- A repair and a long logout inside. Only the online seconds count.
 g.login()
 wait(25) send("MERCHANT_SHOW") wait(5) send("MERCHANT_CLOSED") enter()
-wait(3) reload(86400,false) wait(5)
+wait(3)
+send("PLAYER_LOGOUT")
+wait(86400)
+g.load()
+g.kind="none" -- the world can lag behind PLAYER_LOGIN
+send("PLAYER_LOGIN")
+g.kind="party"
+send("PLAYER_ENTERING_WORLD",true,false)
+wait(5)
 assert(#data.runs==1 and not r.partial and r.outside==70)
 leave()
 assert(p.s.still==508)
@@ -151,5 +159,16 @@ send("PLAYER_LOGOUT")
 current.resume=nil
 g.login()
 assert(#data.runs==4 and data.runs[4].partial)
+send("PLAYER_LOGOUT")
+data.runs[4].resume.addon="older"
+g.login()
+assert(#data.runs==5 and data.runs[5].partial)
+leave()
+reload(3600,false)
+enter()
+assert(#data.runs==6 and not data.runs[6].partial)
+g.diff=2
+enter()
+assert(#data.runs==7 and data.runs[7].difficulty==2)
 assert(not ForeverAltStatusDB.errors)
 print("Dungeon continuity, split credit, anonymity and XP passed.")

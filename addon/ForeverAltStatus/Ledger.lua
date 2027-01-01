@@ -54,11 +54,13 @@ local function row(rows, key, limit)
     return r
 end
 
-local function place()
+local function place(phase)
     local _, _, kind = A.Try(IsInInstance or function() end)
     kind = Str(kind)
     L.blocked = kind == "raid" or kind == "pvp" or kind == "arena" or Safe(IsInRaid) == true
-    if L.DungeonPlace then A.Try(L.DungeonPlace,kind) end
+    -- PLAYER_LOGIN can still report the outdoor zone. Wait for the world
+    -- before deciding whether the character returned to the same instance.
+    if L.DungeonPlace and phase~="login" then A.Try(L.DungeonPlace,kind) end
     L.map = Num(Safe(C_Map and C_Map.GetBestMapForUnit, "player")) or 0
     local zone = Str(Safe(GetRealZoneText))
     L.named, L.zone = zone ~= nil, zone or "Unknown"
@@ -242,7 +244,7 @@ local function login()
     L.flags.fight = Safe(UnitAffectingCombat,"player")
     L.since = L.last
     if L.DungeonLogin then L.DungeonLogin() end
-    place()
+    place("login")
     bar()
     hearth()
     L.balance = Num(Safe(GetMoney))

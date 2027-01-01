@@ -76,6 +76,7 @@ end
 
 local function begin()
     L.flags.fight = true
+    if L.runPart then L.DungeonTargets() end
     if pause and pause.map == L.map then
         local gap = L.play - pause.play
         pause.sample.wait = pause.sample.wait + gap
