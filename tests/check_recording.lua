@@ -205,7 +205,8 @@ send("PLAYER_XP_UPDATE","player")
 send("PLAYER_XP_UPDATE","player")
 actions.CALM()
 assert(L.current.xp.kill==100 and (L.current.xp.other or 0)==0)
-assert(not r.xp.rest or r.xp.rest==0)
+-- The last 80 of the rested pool went into it, and half of them are the bonus.
+assert(L.current.xp.rest==40)
 clock=clock+3 pool=200 send("UPDATE_EXHAUSTION")
 actions.FIGHT()
 local credited=L.kills
@@ -218,7 +219,7 @@ assert(L.kills==credited+1)
 xp,pool=xp+36,pool-36
 send("PLAYER_XP_UPDATE","player")
 actions.CALM()
-assert(L.current.xp.rest==18 and L.current.xp.kill==136)
+assert(L.current.xp.rest==58 and L.current.xp.kill==136)
 -- Other open item quests must not inherit every corpse in this session.
 event("QUEST_ACCEPTED",17)
 event("QUEST_ACCEPTED",18)

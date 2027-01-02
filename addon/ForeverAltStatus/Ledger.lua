@@ -150,15 +150,16 @@ local function pair()
                 if math.abs(g.t-tag.t)<=2 and g.amount >= tag.amount then
                     L.Add("xp","other",-tag.amount,g)
                     L.Add("xp",tag.kind,tag.amount,g)
-                    -- Some clients omit rested text. Only infer a doubled
-                    -- solo kill when the whole bar change consumed rest.
+                    -- This client never says how much was rested. A kill takes its whole XP off the rested pool, or what is
+                    -- left there, and half of that is the bonus. Nothing but kills uses the pool.
                     local line = tag.line
                     if line and line.runMob then line.runMob.xp=line.runMob.xp+tag.amount end
-                    if line and line.mob and line.rest == 0 and line.group == 0 and
-                            g.spent == tag.amount and g.original == tag.amount then
-                        local extra = math.floor(tag.amount/2)
-                        line.mob.rest = line.mob.rest + extra
-                        L.Add("xp","rest",extra,line.context)
+                    if line and line.rest == 0 and g.spent > 0 then
+                        local used = math.min(tag.amount,g.spent)
+                        local extra = math.floor(used/2)
+                        g.spent = g.spent - used
+                        if line.mob then line.mob.rest = line.mob.rest + extra end
+                        L.Add("xp","rest",extra,g)           -- in the row that has the XP
                     end
                     g.amount = g.amount - tag.amount
                     table.remove(L.tags,j)
@@ -188,8 +189,10 @@ local function bar()
         elseif diff < 0 then return end
         if diff > 0 and L.barLevel < 60 then
             local g = L.Context()
-            g.amount, g.original, g.t = diff, diff, L.last
-            g.spent = pool and L.pool and L.pool - pool
+            g.amount, g.t = diff, L.last
+            -- An empty pool is nil. More than the XP can't have gone: then the game just didn't answer.
+            g.spent = L.pool and L.pool - (pool or 0) or 0
+            if g.spent > diff then g.spent = 0 end
             L.Add("xp","other",diff,g)
             A.Append(L.gains,g,16)
             pair()
@@ -271,6 +274,7 @@ local function entering(_,reload)
         L.previous.pending = nil
     end
     L.previous = nil
+    bar()                   -- XP for discovering a dungeon comes with the loading screen, and belongs to the road there
     place()
 end
 
@@ -330,7 +334,7 @@ end)
 L.On("PLAYER_ALIVE",function() L.flags.dead=Safe(UnitIsDeadOrGhost,"player") end)
 L.On("PLAYER_UNGHOST",function() L.flags.dead=false end)
 for _,e in ipairs({"ZONE_CHANGED","ZONE_CHANGED_NEW_AREA","ZONE_CHANGED_INDOORS","GROUP_ROSTER_UPDATE"}) do
-    L.On(e,place)
+    L.On(e,function() bar() place() end)
 end
 for _,pairing in ipairs({"MERCHANT_SHOW","TRAINER_SHOW","MAIL_SHOW","BANKFRAME_OPENED","AUCTION_HOUSE_SHOW"}) do
     local key = pairing:gsub("_%u+$","")

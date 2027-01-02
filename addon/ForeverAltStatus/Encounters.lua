@@ -4,6 +4,7 @@ local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local secret = issecretvalue or function() return false end
 local deaths, lines, formats = {}, {}, {}
+local credits, paid = {}, {}         -- when a hidden creature was credited without XP so far, and the other way round
 local target, fight, pause
 local blind                         -- inside a dungeon the game can hide from addons which creature died
 -- A death, the party's credit for it and its line in the chat come within this many seconds of each other, in any order.
@@ -142,8 +143,26 @@ local function count(d)
     matchLine(d)
 end
 
+-- Of a hidden creature, the credit and the XP come within a few frames. Take the one that waits for the other.
+local SAME_MOMENT = 0.2
+local function taken(times)
+    while times[1] and L.last-times[1]>SAME_MOMENT do table.remove(times,1) end
+    return table.remove(times,1)
+end
+
+local function hiddenKill()
+    L.DungeonMob(L.runPart,1)
+    L.Add(nil,"kills",1)
+    L.kills=L.kills+1
+end
+
 -- XP for a kill that nobody can put a creature to. The line in the chat names one, so it is never a quest's.
+-- Some kills give XP without the party's credit. They count as well.
 local function pay(line)
+    if not taken(credits) then
+        hiddenKill()
+        A.Append(paid,L.last,20)
+    end
     line.context,line.runMob = L.Context(),L.DungeonMob(L.runPart)
     L.Tag("kill",line.xp,line)
     if line.rest>0 then L.Add("xp","rest",line.rest) end
@@ -153,10 +172,9 @@ end
 -- The party's credit is counted. A death alone could be anybody's, and it can't be matched to a credit.
 local function hidden(party)
     blind=true
-    if party then
-        L.DungeonMob(L.runPart,1)
-        L.Add(nil,"kills",1)
-        L.kills=L.kills+1
+    if party and not taken(paid) then
+        hiddenKill()
+        A.Append(credits,L.last,20)
     end
     for i=#lines,1,-1 do
         if not lines[i].unnamed and L.last-lines[i].t<=SAME_KILL then pay(table.remove(lines,i)) end

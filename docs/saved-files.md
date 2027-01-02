@@ -115,8 +115,8 @@ progress into `pending.pieces`. The new quest has no part in the earlier pieces,
 every second of play goes to one quest while a followed quest is open. Quests handed in on one map with no more than a minute of
 play in between share the way there, also in the rows that were saved a moment before. AFK seconds
 are part of the clock but excluded from play. Kill XP includes rested and group bonuses.
-If chat omits the rested amount, half the XP is inferred only for a solo kill matching
-one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a
+The chat of this client never names the rested amount. A kill takes its whole XP off the rested pool, or what is left
+there, and half of that counts as rested. Unnamed XP chat needs a
 corroborating party kill, since quest hand-ins can produce the same message. The bar decides the total.
 `mobs` keeps creature aggregates. `samples` keeps groups of up to 20 timed single-target
 fights. A death with the same creature ID as the target can be another spawn.
@@ -172,7 +172,8 @@ partial. Boss IDs come from credited kills matched to observed boss units or the
 Encounter numbers are not creature IDs. A missing boss signal may leave a real clear unconfirmed.
 
 Inside a dungeon this client hides which creature died: both GUIDs of `PARTY_KILL` and `UNIT_DIED` are secret values. Each
-`PARTY_KILL` is then a kill at level 0, and XP chat that names a creature is kill XP. A boss counts when the character opens its
+`PARTY_KILL` is then a kill at level 0, and XP chat that names a creature is kill XP. Some kills give XP without a `PARTY_KILL`,
+and count too. XP for discovering the dungeon comes with the loading screen and isn't part of the run. A boss counts when the character opens its
 loot, or by `ENCOUNTER_END`. The difficulty is 0 for about a second after the loading screen, which says nothing.
 
 It holds no names of players. `dungeonruns.py` divides all the XP by all the active time. It takes two whole runs at a similar

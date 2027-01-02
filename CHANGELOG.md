@@ -1,6 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.100.0
+
+The program says when an important class quest is open, and What next? picks up nearby quests before it leaves town.
+
+Update the companion addon to version 1.26.0. The program offers **Update addon** when it starts.
+
+The addon's corrections were tried with the recordings of real dungeon runs, but not in the game yet. Nobody has followed the class
+quest lines or the new routes in the game yet either, so please say if something looks wrong.
 
 - **The to-do list says when a class quest that unlocks something is open.** That is poisons for a rogue, a hunter's pet, a warrior's
   stances, a shaman's totems, a druid's Bear and Cat Form, a warlock's demons, a paladin's Redemption, the first spell of a priest's
@@ -15,6 +22,9 @@
   could send you out past a giver and back again. Now a stop can say **Pick up**, with the stop where you do that quest.
 - **Picking up a quest no longer makes the route worse.** What next? could drop a good route on the way, because its XP only counts at the
   hand-in. Now it also tries changes to the finished route, one at a time, and keeps each one that gives more XP an hour.
+- **Dungeon runs count a few more kills, and know which XP was rested.** Some kills give XP without the game saying that they were your
+  party's, and it never says how much was the rested bonus. XP for discovering a dungeon is no longer part of the run.
+- **The addon records a rogue's Lockpicking skill.** The program doesn't use it yet.
 
 ## 1.99.1
 

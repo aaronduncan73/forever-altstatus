@@ -2,7 +2,7 @@
 ## Title: Forever Alt Status
 ## Notes: Saves your characters for the Forever Alt Status window: level, gold, gear, bags, bank, mail, quests, professions and more. /fas shows your to-do list from there, and /fas help lists what else you can type.
 ## Author: Aaron
-## Version: 1.25.0
+## Version: 1.26.0
 ## Category: Quests
 ## X-Category: Quests & Leveling
 ## X-Website: https://github.com/aaronduncan73/forever-altstatus

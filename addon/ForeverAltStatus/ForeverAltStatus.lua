@@ -144,6 +144,7 @@ local SKILLS = {
     45, 46, 226, 176, 228,                            -- ranged and wands
     95,                                               -- Defense
     415, 414, 413, 293, 433,                          -- cloth, leather, mail, plate, shields
+    633,                                              -- Lockpicking
 }
 
 local function ReadSkill(id)
@@ -163,6 +164,7 @@ local SKILL_IDS = {
     ["Staves"] = 136, ["Polearms"] = 229, ["Unarmed"] = 162, ["Bows"] = 45, ["Guns"] = 46,
     ["Crossbows"] = 226, ["Thrown"] = 176, ["Wands"] = 228, ["Defense"] = 95,
     ["Cloth"] = 415, ["Leather"] = 414, ["Mail"] = 413, ["Plate Mail"] = 293, ["Shield"] = 433,
+    ["Lockpicking"] = 633,
 }
 
 local function ReadSkillsByName(found)

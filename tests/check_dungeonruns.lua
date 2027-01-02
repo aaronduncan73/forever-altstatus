@@ -305,11 +305,15 @@ local function hiddenRun()
     local plain, target = g.npc, UnitGUID
     function UnitGUID(unit) if unit == "target" and g.kind == "party" then return SECRET end return target(unit) end
     local d = g.login()
+    -- XP for discovering the place is there as the loading screen ends, and no part of the run.
+    g.xp = 135
     enter() wait(1)
+    send("PLAYER_XP_UPDATE", "player")
     g.diff = 1 send("GROUP_ROSTER_UPDATE")
     local r = d.runs[1]
     assert(#d.runs == 1 and r.difficulty == 1 and not r.partial)
     local p = r.parts[1]
+    wait(3)
     local function paid(amount, group)
         send("CHAT_MSG_COMBAT_XP_GAIN", ("Oven Rat dies, you gain %d experience. (+%d group bonus)"):format(amount, group))
     end
@@ -326,11 +330,22 @@ local function hiddenRun()
     wait(5) send("UNIT_DIED", SECRET)
     wait(5) send("UNIT_DIED", SECRET) paid(256, 74) send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET) paid(256, 74)
     wait(.2) gain(512)
-    assert(p.kills == 5 and p.mobs[0].n == 5 and p.mobs[0].xp == 732)
+    -- The second creature gave XP without the party's credit, and counts all the same.
+    assert(p.kills == 6 and p.mobs[0].n == 6 and p.mobs[0].xp == 732)
     assert(p.xp.kill == 732 and (p.xp.other or 0) == 0 and p.xp.group == 212)
     -- XP for something else is still something else.
     wait(5) gain(50)
     assert(p.xp.other == 50)
+    -- The chat says nothing of rest in a group. Half of it is the bonus when the rested pool falls by all of it.
+    assert(not p.xp.rest)
+    local pool = 1000
+    function GetXPExhaustion() return pool end
+    send("UPDATE_EXHAUSTION") wait(5)
+    send("PARTY_KILL", SECRET, SECRET) paid(40, 12) wait(.1) pool = 960 gain(40)
+    assert(p.xp.rest == 20 and p.xp.kill == 772 and p.kills == 7)
+    wait(5) send("PARTY_KILL", SECRET, SECRET) paid(40, 12) wait(.1) gain(40)
+    assert(p.xp.rest == 20 and p.xp.kill == 812 and p.kills == 8)
+    GetXPExhaustion = nil
     -- Only fights that were won, each once.
     send("ENCOUNTER_END", 2741, "The Pastry Chef", 1, 5, 0)
     assert(not r.encounters)
@@ -350,7 +365,7 @@ local function hiddenRun()
     leave() wait(5)
     g.npc = 77 send("PLAYER_TARGET_CHANGED")
     send("PARTY_KILL", "player", UnitGUID("target")) paid(30, 9) gain(30)
-    assert(p.kills == 5 and r.parts[1].xp.kill == 732 and next(d.mobs))
+    assert(p.kills == 8 and r.parts[1].xp.kill == 812 and next(d.mobs))
     assert(not ForeverAltStatusDB.errors, (ForeverAltStatusDB.errors or {{}})[1].message)
     g.npc, UnitGUID, issecretvalue = plain, target, nil
 end
