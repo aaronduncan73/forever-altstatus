@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
+from typing import TypedDict
 
 from forever_app.professions import profroutes
 from forever_app.program import errlog, folders
@@ -205,7 +206,19 @@ def price_batch(route, ledger, data, ids, observed, market):
     return totals, unknown
 
 
-def estimate(result, gates, data, ids, observed, market, known):
+class Estimate(TypedDict):
+    """The total and the per-step breakdown shared by the plan and its alternatives."""
+    rows: list[tuple[Counter, list[str], list[tuple[str, dict]]] | None]
+    ranks: dict[int, int | None]
+    training: int
+    lessons: int
+    total: float
+    partial: bool
+    points: int
+    average: float | None
+
+
+def estimate(result, gates, data, ids, observed, market, known) -> Estimate:
     """Remaining route at replacement value, including held stock and selected extras."""
     route = result["route"]
     rank_costs = {cap: rank_fee(data, route.name, cap) for _, cap, _, _ in gates}
@@ -238,6 +251,6 @@ def estimate(result, gates, data, ids, observed, market, known):
         rows.append((costs, missing, sources))
     points = max(0, route.target - result["start"])
     total = training + lessons + materials
-    return dict(rows=rows, ranks=rank_costs, training=training, lessons=lessons,
-                total=total, partial=partial, points=points,
-                average=total / points if points and not partial else None)
+    return Estimate(rows=rows, ranks=rank_costs, training=training, lessons=lessons,
+                    total=total, partial=partial, points=points,
+                    average=total / points if points and not partial else None)

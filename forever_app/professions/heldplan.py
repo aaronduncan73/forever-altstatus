@@ -40,7 +40,7 @@ def requirements(route, start, own, pool, done, prices):
     rows = [dict(entry=route.plan[i], forecast=batch) for i, batch in forecast.items()]
     # Rank fees are identical for both routes. Recipe lessons can change.
     estimate = skillup.estimate(dict(route=route, steps=rows, start=start), [], *prices)
-    missing = {name.lower() for _, names, _ in estimate["rows"] for name in names}
+    missing = {name.lower() for row in estimate["rows"] if row for name in row[1]}
     unpriced = Counter({k: ledger.drawn[k] + ledger.buy[k] + ledger.short[k] for k in missing})
     return heldcrafts.Demand(ledger.short, ledger.drawn - own, estimate["total"], unpriced)
 

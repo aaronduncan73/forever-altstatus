@@ -874,7 +874,7 @@ class PlanSteps:
                 if e["yields"] > 1:
                     self.parts.append(("  ·  makes %d" % (count * e["yields"]), "dim"))
                 self.parts.append(("\n", ""))
-                self.cost_lines(*costs, skill=e["skill"] if extra else max(start, e["from"]), optional=extra)
+                self.cost_lines(costs, skill=e["skill"] if extra else max(start, e["from"]), optional=extra)
             # Some guide ranges cross a cap, e.g. Alchemy 70–90.
             if not extra:
                 while gates and gates[0][1] < e["to"]:
@@ -887,7 +887,8 @@ class PlanSteps:
     def price(self, value):
         return "no price" if value is None else altdata.coin(value) if value else "0c"
 
-    def cost_lines(self, costs, missing, sources, skill, optional):
+    def cost_lines(self, batch, skill, optional):
+        costs, missing, sources = batch
         breakdown = [f"{kind} {self.price(value)}" for kind, value in costs.items()]
         if missing:
             breakdown.append("no price for " + ", ".join(missing))
