@@ -261,6 +261,7 @@ What every tab uses.
 | `quests/routeui.py` | The text those pages share. |
 | `quests/killwords.py` | The XP of a quest's kills and how long it takes, in words. |
 | `quests/questwork.py` | What a quest or a whole zone takes and gives a character, for Zones and a quest's own page. |
+| `quests/droplines.py` | Which quests to abandon when the log is nearly full: what the files say about each, and the advice in words. |
 | `quests/chainlines.py` | What next?'s answer for a quest chain, in words. |
 | `quests/fastguide.py` | The bundled levelling path, joined to a character. |
 | `quests/stopjourneys.py` | The way between the stops of a route. |
@@ -413,6 +414,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
 | `ingame.py` | The to-do list in the shape in which the companion addon shows it. |
+| `quests/dropping.py` | In which order quests can go when the log is nearly full, and the route that there would be room for. |
 | `quests/dungeonruns.py` | What a character's own runs of a dungeon gave: the time they took and their XP an hour. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
@@ -427,6 +429,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/kills.py` | What a quest asks for, and the XP and the minutes of the creatures to kill for it. |
 | `quests/leftovers.py` | Only permanent exclusions constitute positive evidence for disposal. |
 | `quests/levelling.py` | Evaluate ordered Fast level steps against one character snapshot, without Tk. |
+| `quests/logroom.py` | The room in the quest log along a route. |
 | `quests/paths.py` | Literal VoidQuest Fast level data. |
 | `quests/ranking.py` | Selection and scoring rules for one stop, independent of saved files and Tk. |
 | `quests/sitting.py` | One evening with What next?: its length, the stops done or skipped, and what was cast on the way. |

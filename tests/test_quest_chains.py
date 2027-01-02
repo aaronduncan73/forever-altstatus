@@ -28,11 +28,11 @@ def after(*before, **changes):
     return {"pre_all": list(before), **changes}
 
 
-def plan(zx, rewards=None, journey=None, done=(), **time):
+def plan(zx, rewards=None, journey=None, done=(), held=1, **time):
     route = zx.plan_route("Mage", "Human", 20, set(done), {1}, where=(1, 10, 20), finished={1}, rewards=rewards, journey=journey,
                           time=routes.Time(**time))
     read = chains.Reader(zx, partial(zx.chain_line, cls="Mage", race="Human"), frozenset(done), rewards or {}, 3, "A",
-                         routes.Journey.bind(zx.travel_minutes, journey))
+                         routes.Journey.bind(zx.travel_minutes, journey), held)
     return chains.explain(route, read)
 
 
@@ -65,6 +65,22 @@ class Answers(unittest.TestCase):
         self.assertIn("Pick it up, do it later\n\tIt leads to Duskwood and back, about 14 min each way. "
                       "The 3 steps left give 300 XP and a +5.1 upgrade.  Follow this chain", told(route))
         self.assertTrue(nextsteps.line("Dora", 0, route["stops"][0], print).where.endswith("  ·  Pick up Quest 2 for later"))
+
+    def test_no_room_to_pick_it_up(self):
+        """Handing in quest 1 makes room for one more. At stop 2 quest 8 needs that too."""
+        for held, answer in ((39, chains.LATER), (40, chains.NO_ROOM)):
+            route = plan(world(LONG), budget=20, held=held)
+            self.assertEqual(route["stops"][0]["chains"][0].answer, answer)
+        self.assertIn("No room for it\n\tYour quest log has no room left for it on this route. It leads to Duskwood", told(route))
+        self.assertEqual(chainlines.to_pick_up(route["stops"][0]), "")
+
+    def test_what_is_picked_up_takes_room_from_the_next(self):
+        quests = {1: (1, 10, 1, 10, 900), 8: (1, 80, 1, 80, 9000)}
+        for first in (10, 20):
+            quests[first] = (1, 10, 2, 50, first, after(1))
+            quests[first + 1] = (2, 50, 1, 10, first, after(first))
+        answers = [[c.answer for c in plan(world(quests), budget=20, held=held)["stops"][0]["chains"]] for held in (38, 39, 40)]
+        self.assertEqual(answers, [[chains.LATER] * 2, [chains.LATER, chains.NO_ROOM], [chains.NO_ROOM] * 2])
 
     def test_the_ways_are_timed_by_road(self):
         """Badlands and Burning Steppes lie side by side, and a straight line crosses the mountains between them."""

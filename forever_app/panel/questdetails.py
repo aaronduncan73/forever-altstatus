@@ -10,7 +10,7 @@ from forever_app.program import errlog
 from forever_app.saved.questlog import QuestLog
 from forever_app.quests.killwords import fights, takes
 from forever_app.quests.routeui import elite_words
-from forever_app.quests import queststops
+from forever_app.quests import droplines, queststops
 from forever_app.saved.questheadway import Progress
 from forever_app.quests import zonestory
 from forever_altstatus.quests.itinerary import Wishes
@@ -183,7 +183,7 @@ class QuestDetails:
 
     def quest_log_parts(self, who):
         """The character's quest log for the details panel: see questlog.py."""
-        return QuestLog(self.app, who).parts()
+        return QuestLog(self.app, who).parts() + droplines.in_quest_log(self.app, who)
 
     def _quest_objectives(self, parts, q, who, zx):
         def people(label, givers):

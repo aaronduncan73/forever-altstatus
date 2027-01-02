@@ -24,6 +24,12 @@ Update the companion addon to version 1.24.0. The program offers **Update addon*
 - **Profession plans show the way to each lesson.** Under every recipe to learn and every rank to train, the plan names the nearest
   trainer who teaches it, with the place, the time and the main parts of the trip. **Directions** opens every step there.
   When one visit is enough for several lessons, the plan says so. It also says when a trainer will only teach it at a higher skill.
+- **What next? says which quests to abandon when your quest log is nearly full.** With room for fewer than five more, it names the ones
+  that lose you least, each with its reason: nobody has the goods it asks for, it's far from the route, or it's too hard for now. When
+  a better route needs the room, it also says which quests you could take instead and how much more XP an hour that gives. It never names a
+  quest that is on the route, ready to hand in, started from an item or needed for a profession rank, nor one you have worked on unless
+  little is left to gain or it failed. The same list is under the character's quest log, as **Could be dropped**.
+- **What next? no longer tells you to pick up a quest when your log has no room for it.** The next step of a chain then says "No room for it".
 
 ## 1.98.1
 

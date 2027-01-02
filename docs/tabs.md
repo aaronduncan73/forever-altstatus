@@ -220,7 +220,11 @@ be done already.
   quests that lead on to more and for rewards that beat their gear. Each quest says
   who gives it or who to hand it in to, with the coordinates when that isn't where the stop is shown, and quests with mobs more
   than 2 levels up are marked harder. The log holds 40 quests, so a stop only has you take what there is room for by then. When fewer
-  than 5 more fit, the page says so, and names quests with little left to gain that you could drop. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
+  than 5 more fit, the page says so and names the quests to abandon first, each with its reason: little left to gain, goods that nobody
+  has, far from the route, no known place to work on it, or too hard for now. To do so it plans the route once more without them, and
+  when that gives more XP an hour it says what there would be room for. Quests that are on the route, ready, or started by an item
+  are never named, and neither is the one for a profession's rank. What you have begun is only named when little is left to gain or it
+  failed. A character's quest log has the same list under **Could be dropped**. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
   Quests that need an elite are under **Worth a group** until the character is 4 levels above it.
   Quests whose objectives are done (seen by the companion addon) send you to
   hand them in. Quests done inside a dungeon are listed separately, not routed.
@@ -233,7 +237,7 @@ be done already.
 - **Quest chains** in What next?: when a stop opens up the next step of a longer chain, it says what to do with it.
   **Carry on** names the stop where the chain goes on. **Pick it up, do it later** means take the quest while you are
   there, because the other stops give more for the time. **Leave it for now** means that somebody else starts it, or that it is
-  too hard. Below that is why: where it leads, what the rest of the chain gives and from which level a step can join the route.
+  too hard. **No room for it** means that the quest log is full by then, or that the stops after it need the room. Below that is why: where it leads, what the rest of the chain gives and from which level a step can join the route.
   **Follow this chain** puts its steps first until you choose **Back to the suggested route** or skip one of them.
 - **Upgrades** counts the quest rewards in each zone that beat their gear. They are looked for by themselves when
   item details may be downloaded or are already saved; **More > Check upgrades** looks again.

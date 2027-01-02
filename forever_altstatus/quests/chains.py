@@ -1,13 +1,13 @@
 """Whether to carry on with a quest chain that a stop opens up, or to move on. The answers follow the route: they explain it."""
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
-from . import danger
+from . import danger, logroom
 from forever_altstatus.maps import towns
 
-NOW, LATER, NOT_YET = "now", "later", "not yet"
+NOW, LATER, NOT_YET, NO_ROOM = "now", "later", "not yet", "no room"
 HERE = 15               # map percent: a giver this close belongs to the stop
 CLOSE_BY = 6            # minutes between a chain's next place and a stop that goes well with it
 FULL = 2                # chains explained at one stop
@@ -23,6 +23,7 @@ class Reader:
     reach: int                  # levels above the character that a fight may be
     friends: str
     journey: Any                # routes.Journey: the ways between two places
+    held: int = 0               # quests in the log now
 
 
 @dataclass(frozen=True)
@@ -128,9 +129,15 @@ def _chain(read, quest, number, stops, others):
 
 def explain(route, read):
     """Give each stop its "chains": those that go on first, then the ones that are worth most."""
-    stops = route["stops"]
+    stops, along = route["stops"], 0        # how many were picked up for later by then
     for number, hub in enumerate(stops, 1):
         others = [*stops[number:], *route["others"]]
         found = filter(None, (_chain(read, quest, number, stops, others) for quest, _name in hub["unlocks"]))
         hub["chains"] = sorted(found, key=lambda c: (c.answer != NOW, c.answer != LATER, -c.xp, c.quest))[:FULL]
+        spare = logroom.spare(stops, read.held, number) - along
+        for place, chain in enumerate(hub["chains"]):
+            if chain.answer == LATER and spare > 0:
+                spare, along = spare - 1, along + 1
+            elif chain.answer == LATER:
+                hub["chains"][place] = replace(chain, answer=NO_ROOM)
     return route

@@ -10,6 +10,8 @@ def answer(chain):
         return "Carry on: stop %d" % chain.stop
     if chain.answer == chains.LATER:
         return "Pick it up, do it later"
+    if chain.answer == chains.NO_ROOM:
+        return "No room for it"
     return "Leave it for now"
 
 
@@ -42,7 +44,8 @@ def hurdle(chain):
 
 
 def reason(chain):
-    said = ["%s starts it." % chain.giver if chain.giver else "", way(chain), gives(chain), hurdle(chain),
+    said = ["Your quest log has no room left for it on this route." if chain.answer == chains.NO_ROOM else "",
+            "%s starts it." % chain.giver if chain.giver else "", way(chain), gives(chain), hurdle(chain),
             "Goes well with %s." % chain.near if chain.near else ""]
     return " ".join(filter(None, said))
 

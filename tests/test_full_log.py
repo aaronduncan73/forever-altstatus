@@ -5,9 +5,6 @@ from unittest.mock import patch
 
 from forever_altstatus.quests import ranking, routes
 from forever_app.quests import routeui
-from forever_app.quests.whatnext import Evening
-from forever_app.saved.questlog import QuestLog
-from tests import realistic
 from tests.test_route_rules import ids, plan, quest
 
 
@@ -62,32 +59,6 @@ class Spots(unittest.TestCase):
         text = "".join(part[0] for part in parts)
         for words in ("from Ada at 60,64)", "in the log, 2 of 8, work at 60,64)", "hand in to Bram at 60,64)"):
             self.assertIn(words, text)
-
-
-class Page(unittest.TestCase):
-    def test_it_says_when_the_log_is_nearly_full(self):
-        with realistic.window(self) as ui:
-            app = ui.app
-
-            def said(count, drop):
-                app.quest_logs["Dora"] = set(range(900001, 900001 + count))
-                with patch.object(QuestLog, "to_drop", lambda _log: drop):
-                    Evening(app.routes, "Dora", app.by_name["Dora"]).log(parts := [])
-                return "".join(part[0] for part in parts)
-            self.assertEqual(said(35, ["Old"]), "")
-            self.assertIn("Quest log: 36 of 40.", said(36, []))
-            self.assertNotIn("drop", said(36, []))
-            self.assertIn("One has little left to gain, so you could drop it: Old. ", said(40, ["Old"]))
-            self.assertIn("4 have little left to gain, so you could drop them: A, B, C and 1 more. ", said(40, ["A", "B", "C", "D"]))
-
-    def test_what_to_drop(self):
-        with realistic.window(self) as ui:
-            ui.app.quest_logs["Ada"] = {176, 2}
-            log = QuestLog(ui.app, "Ada")
-            with patch.object(QuestLog, "spent", lambda _log, quest, _details: quest == 176):
-                self.assertEqual(len(log.to_drop()), 1)
-            log.plan = None
-            self.assertEqual(log.to_drop(), [])
 
 
 if __name__ == "__main__":

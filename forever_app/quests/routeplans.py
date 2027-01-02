@@ -4,7 +4,8 @@ from functools import partial
 import time
 from typing import Any, NamedTuple
 
-from forever_altstatus.quests import chains
+from forever_altstatus.quests import chains, dropping, logroom
+from forever_altstatus.quests.ranking import LOG
 from forever_altstatus.quests.routes import Finished, Journey
 from forever_app.equipment.gearplan import HORDE_RACES
 from forever_app.program import background, errlog
@@ -12,6 +13,7 @@ from forever_ui.jobs import Slot
 from forever_app.saved.questheadway import Progress
 from forever_app.saved.questlog import ODD_DATA
 from forever_app.saved.snapshot import worker_view
+from forever_app.quests import droplines
 from forever_app.quests.whatnext import Evening
 from forever_app.saved import whereabouts
 
@@ -123,23 +125,28 @@ class RoutePlans:
         zx, row = app.reference.zones, evening.sitting.reached(app.by_name[who])
         zx.quests()
         where = evening.sitting.at or routes.where_is(who)
-        ticked = set(evening.sitting.done)
-        log = app.quest_logs.get(who, ())
+        done = app.reference.plan.completed.get(who, set()) | set(evening.sitting.done)
+        log, now = app.quest_logs.get(who, ()), evening.in_log()
         worked = set(evening.sitting.worked)                    # and still to be handed in
         finished = Progress(app, who).finished(log)
         journeys = routes.quest_journey(zx, dict(row, used=evening.sitting.waiting(time.time())), who)
         plan_route = partial(
-            worker_view(zx).plan_route, row["class"], row["race"], row["level"], app.reference.plan.completed.get(who, set()) | ticked,
-            set(log).difference(ticked) | worked, app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),
-            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0,
-                                                            rested=row.get("rest_xp_est") or 0, follow=evening.steps(zx)),
+            worker_view(zx).plan_route, row["class"], row["race"], row["level"], done, pace=app.zones_tab.zone_pace(), where=whereabouts.middle(where),
+            rewards=self.rewards(who), above=app.zones_tab.zone_above(),
             finished=Finished(finished | worked, finished.short - worked, finished.left),
             journey=journeys, skills=app.prof_rows.get(who), reputations=app.reps.get(who), spells=row.get("known_spells"),
             factions=app.factions, first=routes.route_first.get(evening.owner), lockouts=app.loaded.get("lockouts", {}).get(who))
-        read = self.reader(who, zx, frozenset(app.reference.plan.completed.get(who, set()) | ticked), journeys)
+        read = replace(self.reader(who, zx, frozenset(done), journeys), held=len(now - done))
+        time_left = replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0, rested=row.get("rest_xp_est") or 0,
+                            follow=evening.steps(zx))
+        could_go = droplines.candidates(app, who, now - done, done, time_left.follow | worked) if LOG - read.held < logroom.TIGHT else ()
+
+        def without(dropped):
+            return plan_route(in_log=now - dropped, time=replace(time_left, skipped=time_left.skipped | dropped))
 
         def work():
-            route = chains.explain(plan_route(), read)
+            route = chains.explain(without(frozenset()), read)
+            route["drop"] = dropping.advise(route, could_go, read.held, time_left.budget, without)
             if journeys:
                 journeys.let_go()
             return Planned(where, journeys, route)

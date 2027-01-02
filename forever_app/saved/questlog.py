@@ -49,14 +49,6 @@ class QuestLog:
             self.lines(parts, sorted_log[LEAVE], zone=True)
         return parts
 
-    def to_drop(self):
-        """The names of those with little left to gain, the first to drop when the log is full."""
-        if self.plan is None:
-            return []
-        self.wanted = self.upgrades()
-        found = [(qid, self.details(qid)) for qid in sorted(self.app.quest_logs.get(self.who) or ())]
-        return [d.get("name") or "quest %d" % qid for qid, d in found if self.verdict(qid, d) == LEAVE]
-
     def details(self, qid):
         try:
             return self.plan.db.quest_details(qid, self.plan.zones) or {}
