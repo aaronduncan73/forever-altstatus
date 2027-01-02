@@ -1,8 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.99.0
+
+One button shares what you recorded with a friend, and the plans say more about trainers and a full quest log.
 
 Update the companion addon to version 1.24.0. The program offers **Update addon** when it starts.
+
+Dungeon recording and the addon's new options page have only been tried outside the game so far, so please say if something looks wrong.
+The same goes for abandoning the quests that What next? names, and for the trainers that profession plans name.
 
 - **Share… at the top of the window saves everything useful in one file.** It holds how long your quests and flights took, and your time,
   XP, kills, drops and loot by place. Click **Save for everybody** or **Save for one person**, and the file is in Downloads, ready to
@@ -12,15 +17,6 @@ Update the companion addon to version 1.24.0. The program offers **Update addon*
   their flight times where there was only an estimate. Your own always come first. Their kills, drops and loot are kept for advice
   that is still to come.
 - **The version is in the title bar,** so you can always see which one you have. **Help > About** also has the companion addon's.
-- **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
-  seen in the current version. If the problem persists, it appears again.
-- **The companion now records dungeon runs.** It keeps time, XP, deaths, recognised bosses and party levels
-  without player names. This prepares the comparison with questing for a later update.
-- **The addon has its own page in the game's options.** Each part of what it records has a switch: where your play goes, bags,
-  bank and mail, vendors and trainers, flights, places of quests, and mailboxes. Type `/fas options`, or right-click the addon in the
-  menu beside the minimap. `/fas status` and Setup check name what is switched off.
-- **`/fas help` lists what you can type**, and so does anything that the addon doesn't know.
-- **The addon carries its licences and the address of this project**, for whoever finds it on its own.
 - **Profession plans show the way to each lesson.** Under every recipe to learn and every rank to train, the plan names the nearest
   trainer who teaches it, with the place, the time and the main parts of the trip. **Directions** opens every step there.
   When one visit is enough for several lessons, the plan says so. It also says when a trainer will only teach it at a higher skill.
@@ -30,6 +26,15 @@ Update the companion addon to version 1.24.0. The program offers **Update addon*
   quest that is on the route, ready to hand in, started from an item or needed for a profession rank, nor one you have worked on unless
   little is left to gain or it failed. The same list is under the character's quest log, as **Could be dropped**.
 - **What next? no longer tells you to pick up a quest when your log has no room for it.** The next step of a chain then says "No room for it".
+- **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
+  seen in the current version. If the problem persists, it appears again.
+- **The companion now records dungeon runs.** It keeps time, XP, deaths, recognised bosses and party levels
+  without player names. This prepares the comparison with questing for a later update.
+- **The addon has its own page in the game's options.** Each part of what it records has a switch: where your play goes, bags,
+  bank and mail, vendors and trainers, flights, places of quests, and mailboxes. Type `/fas options`, or right-click the addon in the
+  menu beside the minimap. `/fas status` and Setup check name what is switched off.
+- **`/fas help` lists what you can type**, and so does anything that the addon doesn't know.
+- **The addon carries its licences and the address of this project**, for whoever finds it on its own.
 
 ## 1.98.1
 
