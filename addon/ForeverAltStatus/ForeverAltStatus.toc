@@ -15,5 +15,7 @@ Todo.lua
 Walks.lua
 Ledger.lua
 Encounters.lua
+DungeonBossIDs.lua
+DungeonRuns.lua
 QuestTimes.lua
 Rewards.lua

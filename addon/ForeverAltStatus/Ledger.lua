@@ -13,7 +13,7 @@ local counts = setmetatable({}, {__mode="k"})
 -- The most rows of each list. The game reads all of them at every login, so they stay well under a megabyte for a
 -- character. The row that was touched longest ago makes room.
 L.LIMITS = { rows=600, areas=600, mobs=1000, samples=500, quests=1000, zones=80, items=120, parts=24,
-             open=40, pieces=40, sources=16 }
+             open=40, pieces=40, sources=16, runs=100, runParts=20, bosses=50, mobLevels=80 }
 local KEEP = 300                    -- a shorter visit doesn't replace the last session, in seconds without breaks
 local WALKED = 3                    -- a mailbox is out of reach after walking this long
 local NAMED = 5                     -- how long the game may take to name the place after a login
@@ -54,10 +54,13 @@ local function row(rows, key, limit)
     return r
 end
 
-local function place()
+local function place(phase)
     local _, _, kind = A.Try(IsInInstance or function() end)
     kind = Str(kind)
     L.blocked = kind == "raid" or kind == "pvp" or kind == "arena" or Safe(IsInRaid) == true
+    -- PLAYER_LOGIN can still report the outdoor zone. Wait for the world
+    -- before deciding whether the character returned to the same instance.
+    if L.DungeonPlace and phase~="login" then A.Try(L.DungeonPlace,kind) end
     L.map = Num(Safe(C_Map and C_Map.GetBestMapForUnit, "player")) or 0
     local zone = Str(Safe(GetRealZoneText))
     L.named, L.zone = zone ~= nil, zone or "Unknown"
@@ -89,10 +92,13 @@ function L.Add(group, key, n, context)
     add(c.current, group, key, n)
     add(c.total, group, key, n)
     add(c.area, group, key, n)
+    if c.runPart and (group=="s" or group=="xp" or key=="kills" or key=="deaths") then
+        add(c.runPart, group, key, n)
+    end
 end
 
 function L.Context()
-    return {current=L.current, total=L.total, area=L.area, level=L.level, map=L.map, key=L.key}
+    return {current=L.current, total=L.total, area=L.area, runPart=L.runPart, level=L.level, map=L.map, key=L.key}
 end
 
 local function mode()
@@ -126,6 +132,7 @@ function L.Book()
     if dt<=0 then return end
     L.data.session.at = now()
     L.Add("s", state, dt)
+    if L.DungeonTime then L.DungeonTime(state,dt) end
     if state == "fight" or state == "way" or state == "still" then
         L.play = L.play + dt
     end
@@ -146,6 +153,7 @@ local function pair()
                     -- Some clients omit rested text. Only infer a doubled
                     -- solo kill when the whole bar change consumed rest.
                     local line = tag.line
+                    if line and line.runMob then line.runMob.xp=line.runMob.xp+tag.amount end
                     if line and line.mob and line.rest == 0 and line.group == 0 and
                             g.spent == tag.amount and g.original == tag.amount then
                         local extra = math.floor(tag.amount/2)
@@ -214,10 +222,13 @@ end
 -- The clock gives fractions with many digits, and the file is text. Hundredths are plenty.
 local function round(t)
     for k,v in pairs(t) do
-        if type(v) == "table" then round(v)
+        if t==L.data and k=="runs" then round(v[#v] or {})
+        elseif type(v) == "table" then round(v)
         elseif type(v) == "number" and v%1 ~= 0 then t[k] = math.floor(v*100+0.5)/100 end
     end
 end
+
+L.Round = round
 
 local function login()
     local c = A.Me()
@@ -233,7 +244,8 @@ local function login()
     L.flags.dead = Safe(UnitIsDeadOrGhost,"player")
     L.flags.fight = Safe(UnitAffectingCombat,"player")
     L.since = L.last
-    place()
+    if L.DungeonLogin then L.DungeonLogin() end
+    place("login")
     bar()
     hearth()
     L.balance = Num(Safe(GetMoney))
@@ -264,6 +276,9 @@ end
 
 frame:SetScript("OnEvent",function(_,event,...)
     if not L.data and event ~= "PLAYER_LOGIN" then return end
+    if event=="UNIT_TARGET" or event=="UNIT_LEVEL" then
+        if not L.runPart or not L.PartyUnit[Str(...)] then return end
+    end
     local _,_,elapsed=A.Run(event,handle,event,...)
     if elapsed and L.data then
         local s = L.data.session
@@ -307,7 +322,10 @@ for _,e in ipairs({"ZONE_CHANGED","ZONE_CHANGED_NEW_AREA","ZONE_CHANGED_INDOORS"
 end
 for _,pairing in ipairs({"MERCHANT_SHOW","TRAINER_SHOW","MAIL_SHOW","BANKFRAME_OPENED","AUCTION_HOUSE_SHOW"}) do
     local key = pairing:gsub("_%u+$","")
-    L.On(pairing,function() L.windows[key]=true end)
+    L.On(pairing,function()
+        L.windows[key]=true
+        if key=="MERCHANT" and L.DungeonRepair then L.DungeonRepair() end
+    end)
     L.On(key.."_CLOSED",function() L.windows[key]=nil end)
 end
 L.On("BAG_UPDATE_COOLDOWN",hearth)
@@ -315,6 +333,7 @@ L.On("PLAYER_CAMPING",hearth)
 L.On("PLAYER_LOGOUT",function()
     if L.Flush then L.Flush() end
     if L.Suspend then L.Suspend() end
+    if L.DungeonLogout then L.DungeonLogout() end
     L.data.session.at=now()
     if lasted(L.data.session) then L.data.kept=nil end
     round(L.data)
