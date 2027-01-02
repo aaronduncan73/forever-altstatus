@@ -19,6 +19,7 @@ from forever_app.window.emptypages import no_profession
 from forever_ui.preferred_crafts import PreferredCrafts
 from forever_app.professions.sharedstock import SharedStock
 from forever_app.professions.learnlist import LearnList
+from forever_app.professions.lessonways import LessonWays
 from forever_app.professions.practiceplan import PracticePlan
 from forever_app.professions.recipefind import RecipeFind
 from forever_altstatus.professions import practice
@@ -34,6 +35,7 @@ class ProfessionsTab:
         self.preferred = PreferredCrafts(self, coin)
         self.learn, self.practice, self.find = LearnList(self), PracticePlan(self), RecipeFind(self)
         self.shared = SharedStock(app)
+        self.open_ways = set()          # the directions that are open in a plan, see lessonways
 
     def bind_navigation(self, nav):
         self.SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
@@ -800,6 +802,7 @@ class PlanSteps:
         self.level = level
         self.data = data
         self.route, self.who = result["route"], who
+        self.ways = LessonWays(self.tab, who, self.route.name)
         gates = profplan.training(result["start"], self.route.target, top, self.level)
         known = [r.get("name") for r in (self.tab.app.recipes.get(self.who, {}).get(self.route.name) or {}).get("recipes", ())]
         self.estimate = skillup.estimate(result, gates, self.data, self.tab.plan_holdings_ids, self.tab.app.vendor_prices, self.tab.app.auctions.table(who), known)
@@ -874,7 +877,7 @@ class PlanSteps:
                 if e["yields"] > 1:
                     self.parts.append(("  ·  makes %d" % (count * e["yields"]), "dim"))
                 self.parts.append(("\n", ""))
-                self.cost_lines(*costs)
+                self.cost_lines(*costs, skill=e["skill"] if extra else max(start, e["from"]), optional=extra)
             # Some guide ranges cross a cap, e.g. Alchemy 70–90.
             if not extra:
                 while gates and gates[0][1] < e["to"]:
@@ -887,26 +890,12 @@ class PlanSteps:
     def price(self, value):
         return "no price" if value is None else altdata.coin(value) if value else "0c"
 
-    def cost_lines(self, costs, missing, sources):
+    def cost_lines(self, costs, missing, sources, skill, optional):
         breakdown = [f"{kind} {self.price(value)}" for kind, value in costs.items()]
         if missing:
             breakdown.append("no price for " + ", ".join(missing))
         self.parts.append(("Batch  " + (" · ".join(breakdown) or "inputs counted earlier") + "\n", "dim"))
-        for craft, lesson in sources:
-            if "fee" in lesson:
-                self.parts.append((f"Learn {craft}", "link", ("call", partial(
-                    self.tab.app.panel.open_trainer, self.who, self.route.name, craft))))
-                self.parts.append((f"  ·  {self.price(lesson['fee'])}\n", "dim"))
-            item = lesson.get("item")
-            if item:
-                label = self.tab.app.panel.item_name(item)
-                if label == f"item {item}":
-                    label = f"Recipe for {craft} (#{item})"
-                hint = self.tab.drop_hint(self.data, item)
-                prompt = "Or use " if "fee" in lesson else "Learn from "
-                self.parts.append((prompt + label, "link", ("call", partial(
-                    self.tab.app.panel.open_recipe_source, self.who, craft, item))))
-                self.parts.append(((" · " + hint if hint else "") + "\n", "dim"))
+        self.ways.lessons(self.parts, sources, skill, optional)
 
     def ingredients(self, counts, factor=1):
         for i, (key, n) in enumerate(counts.items()):
@@ -921,7 +910,7 @@ class PlanSteps:
             rank, cap, need, "" if ready else ", %s is %s" % (self.who, self.level),
             self.price(self.estimate["ranks"][cap])),
             "sub" if ready else "bad"))
-        self.tab.app.panel.trainer_line(self.parts, self.who, self.route.name, rank)
+        self.ways.train(self.parts, rank, cap)
 
     def supplies(self, row):
         actual = row["actual"]

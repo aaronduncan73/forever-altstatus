@@ -3,6 +3,7 @@ from functools import partial
 
 from forever_app.saved.altdata import coin
 from forever_altstatus.professions import practice, training
+from forever_app.professions.lessonways import LessonWays
 from forever_altstatus.professions.practice import Craft
 
 FAR = {"Drop", "World drop", "Quest", "No trainer found"}       # not to be counted on for a plan
@@ -59,8 +60,9 @@ class PracticePlan:
                       "are averages, so a few more or less may be needed. Each craft counts as a little effort, so a slightly dearer recipe can "
                       "come before one that rarely gives a point.\n" % top, "directions"))
         stock, short, total = self.tab.shared.stock(who), {}, 0
+        ways = LessonWays(self.tab, who, prof)
         for step in practice.way_up(self.crafts(who, prof, top), rank, top, stock):
-            total += self.step(parts, step, stock, short)
+            total += self.step(parts, step, stock, short, ways)
         if short:
             parts.append(("\nWhat is missing costs about %s.\n" % (coin(round(total)) if total >= 1 else "nothing"), "sub"))
             parts += [self.app.shopping.link(short.items(), "Put what is missing on the shopping list"), ("\n", "")]
@@ -70,7 +72,7 @@ class PracticePlan:
             parts.append(("\n%s\n" % after, "dim"))
         panel.rich_text(text, parts)
 
-    def step(self, parts, step, stock, short):
+    def step(self, parts, step, stock, short, ways):
         """One craft and its materials, taken out of `stock`. -> what the missing ones cost"""
         cost = 0
         craft = step.craft
@@ -79,7 +81,10 @@ class PracticePlan:
             parts.append(("nothing with known prices gives skill here\n", "dim"))
             return 0
         parts += [(craft.name, "", ("item", craft.item)) if craft.item else (craft.name, ""), (" × %d\n" % step.crafts, "sub")]
-        if craft.learn is not None:
+        taught = ways.data.get("recipes", {}).get(ways.prof, {}).get(craft.name.lower(), {})
+        if craft.learn is not None and craft.where.startswith("Trainer") and "fee" in taught:
+            ways.learn(parts, craft.name, taught, step.start)
+        elif craft.learn is not None:
             parts.append(("\tLearn it first  ·  %s%s\n" % (craft.where, ", " + coin(round(craft.learn)) if craft.learn else ""), "warn"))
         for item, each, price in craft.reagents:
             need = each * step.crafts

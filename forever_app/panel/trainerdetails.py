@@ -119,7 +119,8 @@ class TrainerDetails:
         side = "Horde" if self.app.routes.access_for(who).side == 2 else "Alliance"
         parts.append((f"For {side}  ·  {place['source']}\n", "dim"))
 
-    def open_trainer(self, who, profession, craft=None, rank=None, npc=None):
+    def open_trainer(self, who, profession, craft=None, rank=None, npc=None, skill=0):
+        # `skill` is what the character will have by then, where a plan asks for a later step.
         if who not in self.app.by_name:
             self.close_drawer()
             return
@@ -128,14 +129,14 @@ class TrainerDetails:
         teachers = skillup.teachers(data, lesson)
         # An old or incomplete catalogue cannot identify a specific recipe teacher.
         places = [] if craft and not teachers else self.profession_trainers(
-            who, profession, rank, teachers, lesson.get("skill", 0))
+            who, profession, rank, teachers, max(skill, lesson.get("skill", 0)))
         chosen = next((p for p in places if p["npc"] == npc), places[0] if places else None)
-        key = ("trainer", who, profession, craft, rank, npc)
+        key = ("trainer", who, profession, craft, rank, npc, skill)
         text = self.detail_window(key, profession + " trainer", partial(self.open_trainer, *key[1:]), who=who)
         if text is None:
             return
         current, maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))
-        parts = [(f"{who}  ·  {profession} {current}/{maximum}\n", "dim")]
+        parts: list = [(f"{who}  ·  {profession} {current}/{maximum}\n", "dim")]
         if craft:
             parts.append((f"Learn {craft}  ·  {self.fee_text(lesson.get('fee'))}\n", "head"))
             if "skill" in lesson:
@@ -164,7 +165,7 @@ class TrainerDetails:
                 if i:
                     parts.append(("  ·  ", "dim"))
                 parts.append((other["name"], "link", ("call", partial(
-                    self.open_trainer, who, profession, craft, rank, other["npc"]))))
+                    self.open_trainer, who, profession, craft, rank, other["npc"], skill))))
             parts.append(("\n", ""))
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
         for old, (name, need, level) in training.rank_steps(profession).items():

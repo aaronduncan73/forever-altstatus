@@ -206,6 +206,7 @@ What every tab uses.
 |---|---|
 | `professions/sharedstock.py` | Materials across characters: the From everyone column on Professions. |
 | `professions/learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
+| `professions/lessonways.py` | Who teaches each lesson of a profession plan, and the way there. |
 | `professions/practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
 | `professions/rankquests.py` | The quest that earns a profession's rank, and how far it is. |
 | `professions/recipefind.py` | The Find box on Professions, and which profession to open there. |

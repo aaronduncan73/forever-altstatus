@@ -21,6 +21,9 @@ Update the companion addon to version 1.24.0. The program offers **Update addon*
   menu beside the minimap. `/fas status` and Setup check name what is switched off.
 - **`/fas help` lists what you can type**, and so does anything that the addon doesn't know.
 - **The addon carries its licences and the address of this project**, for whoever finds it on its own.
+- **Profession plans show the way to each lesson.** Under every recipe to learn and every rank to train, the plan names the nearest
+  trainer who teaches it, with the place, the time and the main parts of the trip. **Directions** opens every step there.
+  When one visit is enough for several lessons, the plan says so. It also says when a trainer will only teach it at a higher skill.
 
 ## 1.98.1
 
