@@ -38,6 +38,7 @@
 --   items, factions = names for everybody's Status.lua records,
 --   mailboxes = see Status.lua,
 --   ticked, quiet, window = see Todo.lua,
+--   off = see Options.lua,
 --   chars = { ["First Last"] = {
 --       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
 --       played = seconds played in all, playedLevel = at this level,
@@ -59,6 +60,8 @@
 -- }
 --
 -- /fas            your to-do list
+-- /fas help       what can be typed
+-- /fas options    choose what is recorded (Options.lua)
 -- /fas quiet      say nothing about it at login, or do so again
 -- /fas status     read this character now, and say what is recorded
 -- /fas flights on | off   whether flights are timed
@@ -96,6 +99,13 @@ local function DB()
     db.chars = db.chars or {}
     if shared and shared.Upgrade then shared.Upgrade(db) end
     return db
+end
+
+-- Whether a part was switched off (Options.lua).
+local function Off(part)
+    local db = DB()
+    if part == "flights" then return type(db.flights) == "table" and db.flights.off == true end
+    return type(db.off) == "table" and db.off[part] == true
 end
 
 -- Who is playing. Forever names are "First Last"; UnitName gives the two parts separately.
@@ -408,7 +418,7 @@ local function VendorClock()
 end
 
 local function ScanVendor(session)
-    if not session or merchant ~= session then return end
+    if not session or merchant ~= session or Off("shops") then return end
     if MerchantFrame and MerchantFrame.IsShown and not MerchantFrame:IsShown() then return end
     local vendor = Str(UnitName("npc"))
     local zone = Str(GetRealZoneText and GetRealZoneText()) or ""
@@ -526,7 +536,7 @@ local function SetFilter(f, on)
 end
 
 local function ScanTrainer()
-    if scanningTrainer or not GetNumTrainerServices then return end
+    if scanningTrainer or not GetNumTrainerServices or Off("shops") then return end
     if not TradeskillTrainer() then return end
     scanningTrainer = true
     local saved = {}
@@ -1169,7 +1179,7 @@ end
 local spotCount
 local function RecordSpot(kind, qid, item)
     qid = Num(qid)
-    if not qid or qid <= 0 or qid % 1 ~= 0 then return end
+    if not qid or qid <= 0 or qid % 1 ~= 0 or Off("spots") then return end
     if not C_Map or not C_Map.GetBestMapForUnit or (IsInInstance and IsInInstance()) then return end
     local id = Num(C_Map.GetBestMapForUnit("player"))
     if not id or id <= 0 then return end
@@ -1363,6 +1373,11 @@ function Flights.Take(slot)
     flight.ticker = C_Timer.NewTicker(Flights.STEP, function() pcall(Flights.Tick) end)
 end
 
+function Flights.Switch(on)
+    Flights.Store().off = not on or nil
+    if not on then Flights.Stop() end
+end
+
 function Flights.Break(reason)
     if Flights.current then Flights.current.broken = Flights.current.broken or reason end
 end
@@ -1379,8 +1394,8 @@ if hooksecurefunc then
     end
 end
 
--- For Status.lua and Walks.lua, which load after this file.
-legacyIDs.Level = Level
+-- For the files that load after this one.
+legacyIDs.Level, legacyIDs.Off, legacyIDs.Flights = Level, Off, Flights
 legacyIDs.Num, legacyIDs.Str, legacyIDs.Safe, legacyIDs.MapXY = Num, Str, Safe, MapXY
 legacyIDs.DB, legacyIDs.Print, legacyIDs.Name, legacyIDs.Me, legacyIDs.Soon = DB, Print, Name, Me, Soon
 
@@ -1486,6 +1501,8 @@ SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
 SlashCmdList.FOREVERALTSTATUS = function(msg)
     local command = (msg or ""):lower():match("^%s*(.-)%s*$")
     if command == "" and legacyIDs.Todo then return legacyIDs.Todo.Toggle() end
+    if command == "options" and legacyIDs.Options then return legacyIDs.Options.Open() end
+    if command == "help" and legacyIDs.Options then return legacyIDs.Options.Help() end
     if command == "quiet" and legacyIDs.Todo then return legacyIDs.Todo.Quiet() end
     local word, name = (msg or ""):match("^%s*[Ww][Aa][Ll][Kk]%s*(%S*)%s*(.-)%s*$")
     if word and legacyIDs.Walk then return legacyIDs.Walk.Command(word, name) end
@@ -1499,8 +1516,7 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     end
     if command == "flights on" or command == "flights off" then
         local off = command == "flights off"
-        Flights.Store().off = off or nil
-        if off then Flights.Stop() end
+        Flights.Switch(not off)
         Print(off and "Flights are not timed. The ones already recorded are kept." or "Flights are timed.")
         return
     elseif command == "debug off" then
@@ -1548,6 +1564,7 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
         Print(Count(db.trainers) .. " profession trainers recorded so far")
         return
     end
+    if command ~= "status" and legacyIDs.Options then return legacyIDs.Options.Help(command) end
     local c = Me()
     local recipes = 0
     for _, p in pairs(c and c.recipes or {}) do recipes = recipes + Count(p.list) end
@@ -1557,6 +1574,7 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
         Count(c and c.taxi)))
     local flights = Flights.Store()
     Print(#flights.rows .. " flights timed" .. (flights.off and " (switched off)" or "") .. ".")
+    if legacyIDs.Options then legacyIDs.Options.Report() end
     Print("Open each profession window once to record its recipes, and each "
         .. "profession trainer once to record what it teaches. At a trainer, /fas trainer "
         .. "shows what the game reports there.")

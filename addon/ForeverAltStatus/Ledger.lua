@@ -200,7 +200,7 @@ end
 
 local function hearth()
     local fn = C_Item and C_Item.GetItemCooldown or GetItemCooldown
-    if not fn then return end
+    if not fn or not L.data then return end     -- it can be asked for a moment after the recorder was switched off
     local ok,start,duration = A.Try(fn,6948)
     if not ok then return end
     start,duration = Num(start),Num(duration)
@@ -230,9 +230,21 @@ end
 
 L.Round = round
 
+-- Somebody played without being recorded. The quests and the dungeon run that were open have a hole in them now.
+local function hole(ledger)
+    if type(ledger) ~= "table" then return end
+    if ledger.session then ledger.session.pending = nil end
+    local last = ledger.runs and ledger.runs[#ledger.runs]
+    if last and last.resume then
+        if not last.resume.left then last.partial = true end
+        last.resume = nil
+    end
+end
+
 local function login()
     local c = A.Me()
     if not c or not c.level or A.DB().v ~= 2 then return end
+    if A.Off("play") then return hole(c.ledger) end
     c.ledger = c.ledger or {rows={}, areas={}, quests={}, mobs={}, samples={}, zones={}}
     L.data, L.level, L.last = c.ledger, c.level, L.Clock()
     L.play,L.kills,L.looted = 0,0,0
@@ -338,6 +350,17 @@ L.On("PLAYER_LOGOUT",function()
     if lasted(L.data.session) then L.data.kept=nil end
     round(L.data)
 end)
+
+-- Switched off (Options.lua): end it as a logout does. It only starts again with a fresh load, when nothing is left over
+-- from before, such as the XP bar or what was in the bags.
+function L.Close()
+    if not L.data then return end
+    local ledger = L.data
+    L.Book()
+    L.events.PLAYER_LOGOUT()
+    L.data, L.runPart = nil, nil
+    hole(ledger)
+end
 
 function L.Report()
     if not L.data then return end

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Update the companion addon to version 1.23.0. The program offers **Update addon** when it starts.
+Update the companion addon to version 1.24.0. The program offers **Update addon** when it starts.
 
 - **Share… at the top of the window saves everything useful in one file.** It holds how long your quests and flights took, and your time,
   XP, kills, drops and loot by place. Click **Save for everybody** or **Save for one person**, and the file is in Downloads, ready to
@@ -16,6 +16,11 @@ Update the companion addon to version 1.23.0. The program offers **Update addon*
   seen in the current version. If the problem persists, it appears again.
 - **The companion now records dungeon runs.** It keeps time, XP, deaths, recognised bosses and party levels
   without player names. This prepares the comparison with questing for a later update.
+- **The addon has its own page in the game's options.** Each part of what it records has a switch: where your play goes, bags,
+  bank and mail, vendors and trainers, flights, places of quests, and mailboxes. Type `/fas options`, or right-click the addon in the
+  menu beside the minimap. `/fas status` and Setup check name what is switched off.
+- **`/fas help` lists what you can type**, and so does anything that the addon doesn't know.
+- **The addon carries its licences and the address of this project**, for whoever finds it on its own.
 
 ## 1.98.1
 

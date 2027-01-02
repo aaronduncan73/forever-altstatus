@@ -177,7 +177,7 @@ end
 
 -- Only the bags that changed, unless Status.every asks for all of them.
 function Status.Bags()
-    local s = Mine()
+    local s = not shared.Off("items") and Mine()
     if not s or (Num(Safe(C_Container.GetContainerNumSlots, BAGS[0])) or 0) <= 0 then return end
     local every = Status.every or type(s.bags) ~= "table"
     if every then s.bags = {} end
@@ -202,7 +202,7 @@ end
 -- Only while it is open: the rest of the time the game says that it is empty. `every`: all the tabs, and not only
 -- those that changed.
 function Status.Bank(every)
-    local s = Status.banking and Mine()
+    local s = Status.banking and not shared.Off("items") and Mine()
     if not s or (Num(Safe(C_Container.GetContainerNumSlots, BANK[1])) or 0) <= 0 then return end
     every = every or type(s.bank) ~= "table"
     if every then s.bank = {} end
@@ -235,7 +235,7 @@ local function Attached(ask, most, ...)
 end
 
 function Status.Mail()
-    local s, count = Status.mailing and Mine(), Num(Safe(GetInboxNumItems))
+    local s, count = Status.mailing and not shared.Off("items") and Mine(), Num(Safe(GetInboxNumItems))
     if not (s and count) then return end
     local letters = {}
     for i = 1, count do
@@ -253,6 +253,7 @@ end
 -- A letter to another of your characters is in their mailbox from the moment the game has taken it.
 function Status.Post(to, subject)
     Status.letter = nil
+    if shared.Off("items") then return end
     to = Str(to) and to:lower():gsub("%-.*$", "")
     for name, c in pairs(DB().chars) do
         if to and name:lower() == to and type(c.status) == "table" then
@@ -345,7 +346,7 @@ end
 
 -- A mailbox was opened. Within BESIDE yards of one that is known it is the same one, seen from another side: that keeps its place.
 function Status.Box()
-    if not C_Map or Safe(IsInInstance) then return end
+    if not C_Map or shared.Off("boxes") or Safe(IsInInstance) then return end
     local id = Num(Safe(C_Map.GetBestMapForUnit, "player"))
     local x, y = MapXY(id)
     if not x then return end

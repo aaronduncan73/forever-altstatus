@@ -44,6 +44,8 @@ class SetupCheck:
                 line = f"{stamp} · {e['job']} ({e['count']}) · {e['message']}"
                 lines.append(line)
                 yield line + "\n", "bad"
+            if report["off"]:
+                yield f"Switched off in the game: {', '.join(report['off'])}. Type /fas options there to change that.\n", "dim"
             if report["errors"]:
                 yield "Copy diagnostic report\n", "link", ("call", partial(self.copy_report, "\n".join(lines)))
             else:

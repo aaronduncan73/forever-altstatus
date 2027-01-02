@@ -59,10 +59,30 @@ replaces the older VendorPrices addon, whose saved prices are still read, so Ven
 | Type | What it does |
 |---|---|
 | `/fas` | Opens your to-do list. The addon's line in the menu of addons beside the minimap does the same. |
+| `/fas help` | Lists what you can type, and so does anything that it doesn't know. |
+| `/fas options` | Opens [the addon's page](#choosing-what-is-recorded) in the game's options. |
 | `/fas quiet` | Stops the line in the chat at login that says how much there is to do, or brings it back. |
 | `/fas status` | Reads this character now, and says what is recorded, what went wrong, and how much time the addon takes. |
 | `/fas flights off` | Stops timing your flights. `/fas flights on` starts it again. |
 | `/fas walk start` | Records a walk. `/fas walk stop` keeps it, and `/fas walk discard` forgets it. |
+
+## Choosing what is recorded
+
+The game's **Options > AddOns > Forever Alt Status** has a switch for each part that you can leave out. `/fas options` opens that
+page, and so does a right-click on the addon's line in the menu of addons beside the minimap. It doesn't open during a fight.
+
+| Switch | What goes without it |
+|---|---|
+| **Where your play goes** | Last session, your own quest times, kills, loot and dungeon runs. Switched on again, it starts after `/reload`. |
+| **Bags, bank and mail** | What is in them. The program goes on showing what was there before. |
+| **Vendors and trainers** | New vendor prices, and what profession trainers teach. |
+| **Flight times** | The same as `/fas flights off`. |
+| **Places of quests** | Where you took quests, handed them in and found things for them. |
+| **Mailboxes** | New places of mailboxes. |
+| **Say at login how much there is to do** | The same as `/fas quiet`. |
+
+The switches count for all your characters. What was recorded before stays. Level, gear, gold, quests and professions are always
+noted, as nothing in the program works without them. `/fas status` and **Help > Setup check** name what is switched off.
 
 ## Your to-do list in the game
 

@@ -226,13 +226,15 @@ end
 function Todo.Toggle()
     if not List() then
         return Print("Your to-do list can be here too. In Forever Alt Status on your computer, click Show in the game under the "
-            .. "characters, then type /reload here. /fas status says what is recorded.")
+            .. "characters, then type /reload here. /fas help lists what else you can type.")
     end
     if not Todo.frame then Build() end
     if Todo.frame:IsShown() then Todo.frame:Hide() else Todo.frame:Show() end
 end
 
-function ForeverAltStatus_OnAddonCompartmentClick() Todo.Toggle() end
+function ForeverAltStatus_OnAddonCompartmentClick(_, button)
+    if button == "RightButton" and shared.Options then shared.Options.Open() else Todo.Toggle() end
+end
 
 ---------------------------------------------------------------------------
 -- At login

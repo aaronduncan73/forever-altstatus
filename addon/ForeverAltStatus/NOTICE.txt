@@ -1,0 +1,16 @@
+Forever Alt Status, the companion addon
+https://github.com/aaronduncan73/forever-altstatus
+
+The addon is under the MIT licence (LICENSE.txt), but for two lists that were made from other addons:
+
+LegacyIDs.lua
+  The numbers of the Legacy quests, from Legacy Forever by cjber and contributors.
+  https://github.com/cjber/legacy-forever
+  GPL-3.0-or-later (LICENSE-GPL-3.0.txt)
+
+DungeonBossIDs.lua
+  The numbers of dungeon bosses, from AtlasLoot Forever by sliccer, and AtlasLoot Classic by Hoizame and the AtlasLoot team.
+  https://github.com/Hoizame/AtlasLootClassic
+  GPL-2.0 (LICENSE-GPL-2.0.txt)
+
+Game names belong to Blizzard Entertainment.

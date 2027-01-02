@@ -298,13 +298,24 @@ def _ledger(data):
                 **_metrics(data, "hearthReady"))
 
 
+# The switches of the addon's own options, from 1.24.0 on, by the names they have there (Options.lua).
+SWITCHES = {"play": "Where your play goes", "items": "Bags, bank and mail", "shops": "Vendors and trainers",
+            "flights": "Flight times", "spots": "Places of quests", "boxes": "Mailboxes"}
+
+
+def switched_off(fas):
+    """The names of what somebody doesn't want recorded."""
+    off, flights = ({} if not isinstance(fas.get(key), dict) else fas[key] for key in ("off", "flights"))
+    return [name for key, name in SWITCHES.items() if (flights.get("off") if key == "flights" else off.get(key)) is True]
+
+
 def recordings(fas, *, label=str):
     v = fas.get("v")
     warning = f"Companion save layout {v} is newer than supported (2). Update Forever Alt Status." if _id(v) and v > 2 else ""
     errors = [dict(job=_text(e.get("job")), message=_text(e.get("message")), addon=_text(e.get("addon")),
                    **_metrics(e, "at last count"))
               for e in _rows(fas.get("errors"), 50) if _text(e.get("job")) and _id(e.get("count"))]
-    report = dict(addon=_text(fas.get("addon")), game=_text(fas.get("game")), errors=errors)
+    report = dict(addon=_text(fas.get("addon")), game=_text(fas.get("game")), errors=errors, off=switched_off(fas))
     ledgers = {who: _ledger(c["ledger"]) for who, c in characters(fas, label=label).items()
                if isinstance(c.get("ledger"), dict)}
     return dict(ledgers=ledgers, diagnostics=[report] if errors or report["addon"] else [], companion_warning=warning)

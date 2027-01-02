@@ -70,6 +70,8 @@ contract**: change it together with the code on both sides.
 | `QuestTimes.lua` | How much play each quest took, from being taken to the hand-in, and which creatures dropped its items. |
 | `Rewards.lua` | Money by source and recognised loot receipts, without auction prices. |
 | `Walks.lua` | Recording a walk with `/fas walk`. |
+| `Options.lua` | The switches for what is recorded, their page in the game's options, and `/fas help`. |
+| `LICENSE*.txt`, `NOTICE.txt` | The licences of the addon and of the two lists from other addons. Copies, kept the same by `tests/test_addon_licences.py`. |
 | `LegacyIDs.lua` | Built by `tools/make_legacy.py`. Don't edit it. |
 | `ForeverAltStatus.toc` | The addon's name, version and files. |
 
@@ -97,6 +99,10 @@ The optional `addon` and `game` fields describe the last login. An addon version
 `errors` keeps 50 jobs with the first message and date (`at`), last version (`addon`), last date (`last`)
 and count. A problem never opens a window. Use `/fas status` in the game, or Help → Setup check after logout.
 Open Characters → a character → Last session for the most recent saved breakdown.
+
+`off` = { play, items, shops, spots, boxes = true } names what somebody switched off on the addon's page in the game's options.
+Flights have `flights.off`, and the line at login `quiet`. Switching `play` off ends the session, forgets how long the open quests
+took so far, and marks an open dungeon run as partial, because nobody knows what happens in between.
 
 Each character owns a `ledger`. `L.LIMITS` at the top of `Ledger.lua` has the most rows of each list. Its `rows` and
 `session.rows` use map and level as keys, and `areas` has the subzone added. While `session` is shorter than five minutes without

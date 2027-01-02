@@ -26,7 +26,7 @@ You only need the first one. **Help > Setup check** in the program says which ot
 
 | Addon | Needed? | What it adds |
 |---|---|---|
-| **Forever Alt Status** | **Yes**, and it comes with the program | Everything about your characters. In the game, `/fas` shows your to-do list. |
+| **Forever Alt Status** | **Yes**, and it comes with the program | Everything about your characters. In the game, `/fas` shows your to-do list, and `/fas help` what else you can type. |
 | [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | For the Market tab | Auction house prices. |
 | [**Questie**](https://www.curseforge.com/wow/addons/questie) | Optional | More about each quest, and how long your quests took before the program's own addon began to time them. |
 | [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | Optional | What each boss does, more detailed maps, and the walking paths to entrances. |

@@ -68,6 +68,17 @@ class CollectionLimits(unittest.TestCase):
             self.assertIn(dt.datetime.fromtimestamp(last.get("last", error["at"])).strftime("%Y-%m-%d"), line)
             self.assertIn("probe (4)", line)
 
+    def test_setup_check_names_what_is_switched_off(self):
+        def said(**saved):
+            report = companion.recordings(dict(v=2, addon="1.24.0", **saved))
+            return "".join(row[0] for row in SetupCheck(SimpleNamespace(loaded=report)).recording_health())
+        self.assertIn("Switched off in the game: Bags, bank and mail, Flight times. Type /fas options",
+                      said(off={"items": True, "shops": False, "later": True}, flights={"off": True}))
+        for saved in ({}, dict(off="items", flights=3), dict(off={}, flights={})):
+            self.assertNotIn("Switched off", said(**saved))
+        parts = re.findall(r'^    \{ "(\w+)", "([^"]+)",', (ROOT / "Options.lua").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(dict(parts), companion.SWITCHES)
+
     def test_dungeon_boss_ids(self):
         loot = json.loads((ROOT.parents[1] / "data/atlasloot/loot.json").read_text(encoding="utf-8"))
         ids = sorted({b[1] for i in loot["instances"] if not i["raid"] for b in i["bosses"] if b[1]})

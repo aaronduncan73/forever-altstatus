@@ -1,8 +1,12 @@
 ## Interface: 16001, 16002, 20506
 ## Title: Forever Alt Status
-## Notes: Saves your characters for the Forever Alt Status window: level, gold, gear, bags, bank, mail, quests, professions and more. /fas shows your to-do list from there.
+## Notes: Saves your characters for the Forever Alt Status window: level, gold, gear, bags, bank, mail, quests, professions and more. /fas shows your to-do list from there, and /fas help lists what else you can type.
 ## Author: Aaron
-## Version: 1.23.0
+## Version: 1.24.0
+## Category: Quests
+## X-Category: Quests & Leveling
+## X-Website: https://github.com/aaronduncan73/forever-altstatus
+## X-License: MIT, with lists under the GPL (see NOTICE.txt)
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## AddonCompartmentFunc: ForeverAltStatus_OnAddonCompartmentClick
 ## SavedVariables: ForeverAltStatusDB
@@ -19,3 +23,4 @@ DungeonBossIDs.lua
 DungeonRuns.lua
 QuestTimes.lua
 Rewards.lua
+Options.lua
