@@ -147,9 +147,10 @@ class Route:
     def show(self, key):
         return self.display.get(key, key)
 
-    def vendors(self, ids, vendor_ids, sellers):
+    def vendors(self, ids, vendor_ids, sellers, candidates=()):
         """Augment this route only. Keep explicit non-vendor exceptions, and what vendors have only a few of."""
         inputs = {k for e in [*self.plan, *self.make.values()] for k in e["reagents"]}
+        inputs.update(k for pick in candidates for k in pick.entry["reagents"])
         for key in inputs:
             item = ids.get(key)
             if item and self.show(key) not in R.NOT_VENDOR and (item in vendor_ids or sellers(item)):
@@ -509,7 +510,19 @@ def done_extras(route, owned):
             if e["kind"] == "extra" and e["makes"] and owned.get(e["makes"])}
 
 
-def plan(route, who, holdings, start, reserves=None):
+def _held_back(route, others_marks):
+    """Reservations for other characters that touch this guide or its alternatives."""
+    held = {}
+    for target, marks in others_marks.items():
+        useful = Counter()
+        for counts in marks.values():
+            useful.update({k: v for k, v in counts.items() if k in route.display})
+        if +useful:
+            held[target] = +useful
+    return held
+
+
+def plan(route, who, holdings, start, reserves=None, *, adjust=None):
     """Everything the planner shows for `who` levelling `route` from `start`.
 
     -> dict:
@@ -556,6 +569,8 @@ def plan(route, who, holdings, start, reserves=None):
     for places in sources.values():
         pool.update(Holdings._total(places))
 
+    if adjust:
+        route = adjust(own, pool, done)
     sim_own = simulate(route, own, start, done)
     trace, forecast = {}, {}
     sim_all = simulate(route, pool, start, done, trace=trace)
@@ -568,19 +583,14 @@ def plan(route, who, holdings, start, reserves=None):
         sim_res = simulate(route, mine, start, done)
 
     free_reach = None
-    held_back = {}
-    for target, m in others_marks.items():
-        useful = Counter()
-        for c in m.values():
-            useful.update({k: v for k, v in c.items() if k in route.display})
-        if +useful:
-            held_back[target] = +useful
+    held_back = _held_back(route, others_marks)
     if held_back:
         free_pool = holdings.owned(who)
         for holder in holdings.people():
             if holder != who:
                 free_pool.update(transferable(Holdings._total(holdings.sendable(holder))))
-        free_reach = simulate(route, free_pool, start, done)["skill"]
+        free_route = adjust(holdings.owned(who), free_pool, done) if adjust else route
+        free_reach = simulate(free_route, free_pool, start, done)["skill"]
 
     transfers = _transfers(route, who, own_places, sources, sim_all["ledger"].drawn,
                            kept_for, holdings)
@@ -629,7 +639,7 @@ def _transfers(route, who, own_places, sources, drawn, kept_for, holdings):
     return rows
 
 
-def reserve_effect(route_for, holdings, reserves, ranks):
+def reserve_effect(route_for, holdings, reserves, ranks, *, work_out=plan):
     """How reservations change everyone's plans: [(who, profession, reach
     with reservations, reach without)] for each character whose reach moves.
     `route_for(who, profession)` -> Route or None; `ranks` is
@@ -641,8 +651,8 @@ def reserve_effect(route_for, holdings, reserves, ranks):
             if not route or rank >= route.target:
                 continue
             start = max(rank, 1)
-            with_r = plan(route, who, holdings, start, reserves)["account"]["skill"]
-            without = plan(route, who, holdings, start, {})["account"]["skill"]
+            with_r = work_out(route, who, holdings, start, reserves)["account"]["skill"]
+            without = work_out(route, who, holdings, start, {})["account"]["skill"]
             if with_r != without:
                 out.append((who, profession, with_r, without))
     return out

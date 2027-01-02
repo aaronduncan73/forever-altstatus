@@ -293,6 +293,13 @@ that: how far their own materials go, how far the whole account's go, what to ma
 Materials can be kept for one character so other plans leave them alone; plans are saved in
 profession-plan.json.
 
+**Uses what you already have** marks a known orange or yellow recipe that can give points before the guide resumes.
+The plan checks your bags, bank and mail, allows unlimited vendor supplies and leaves reservations alone. It shortens
+later steps to match. It skips changes that increase shortages, require more from other characters or raise the estimated
+cost when the prices needed for comparison are known. A craft you chose keeps its place.
+
+![At Alchemy 151, seven Firefin Snapper allow three Fire Oil crafts before the shorter elixir step.](held-materials.png)
+
 **Choose crafts** in the plan, or a right-click on a recipe, picks what you would rather level with, such as bags. The
 plan uses it for as long as you say and compares the number of crafts and the cost with the usual route. **Prefer bags**
 picks a tailor's ordinary bags in one click, and a star marks preferred recipes in the list. **Use the usual route** turns

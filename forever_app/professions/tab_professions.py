@@ -3,7 +3,7 @@ from forever_app.saved import altdata
 from forever_app.saved.altdata import coin, money
 from forever_altstatus.facts import DIFFICULTY
 from forever_app.items import disenchant
-from forever_app.professions import profplan, skillup
+from forever_app.professions import heldplan, profplan, skillup
 from forever_app.saved import identity
 from forever_app.window import theme
 import tkinter as tk
@@ -392,11 +392,6 @@ class ProfessionsTab:
                     self.plan_recipe_ids.setdefault(recipe["name"].lower(), recipe["item"])
         return plan_prices
 
-    def _work_out(self, who, holdings, start, reserves, route):
-        route.vendors(self.plan_holdings_ids, self.app.vendor_ids,
-                      lambda item: self.app.panel.item_sources(item).get("vendors"))
-        return profplan.plan(route, who, holdings, start, reserves)
-
     def open_plan(self, who=None, prof=None, again=False):
         who, prof = who or self.plan_who.get(), prof or self.plan_prof.get()
         if not who or not prof:
@@ -421,8 +416,9 @@ class ProfessionsTab:
         rank, top = self.app.prof_rows.get(who, {}).get(prof, (0, 0))
         level = (self.app.by_name.get(who) or {}).get("level")
         start = max(rank, 1)
-        work_out = partial(self._work_out, who, holdings, start, reserves)
-        result = work_out(route)
+        work_out = partial(heldplan.work_out, self, plan_prices)
+        result = work_out(route, who, holdings, start, reserves)
+        route = result["route"]
         parts = [("%s - %s\n" % (who, prof), "sub")]
 
         self._plan_trainer(parts, who, prof)
@@ -430,7 +426,7 @@ class ProfessionsTab:
         # Plan status next to what the game shows.
         self._plan_status(parts, who, prof, rank, top, start, route)
         self.preferred.section(parts, who, prof, result, lambda other: PlanSteps(self).totals(
-            work_out(other), who, top, level, plan_prices))
+            result if other is route else work_out(other, who, holdings, start, reserves), who, top, level, plan_prices))
         if prof == "Enchanting":
             parts += disenchant.section(self.app, who, reserves, result["steps"], partial(self.open_plan, who, prof, again=True))
 
@@ -454,7 +450,7 @@ class ProfessionsTab:
 
         self._plan_purchases(parts, result, route, plan_prices)
 
-        self._plan_reservations(parts, result, reserves, who, route, prof, holdings)
+        self._plan_reservations(parts, result, reserves, who, prof, holdings, work_out)
 
         if route.notes:
             parts.append(("\nNotes\n", "sub"))
@@ -754,7 +750,8 @@ class ProfessionsTab:
                     parts.append(("  %s\n" % money(each * n), "dim"))
             parts.append(("Total %s%s\n" % (money(total), " + ?" if unknown else ""), ""))
 
-    def _plan_reservations(self, parts, result, reserves, who, route, prof, holdings):
+    def _plan_reservations(self, parts, result, reserves, who, prof, holdings, work_out):
+        route = result["route"]
         short = +result["rest"].short
         parts.append(("\nStill missing for the rest of the route\n", "sub"))
         if not short:
@@ -786,7 +783,7 @@ class ProfessionsTab:
             parts.append(("\n", ""))
         effects = profplan.reserve_effect(
             lambda w, p: self.plan_route(w, p), holdings, reserves,
-            {w: r for w, r in self.app.prof_rows.items() if w != who}) if reserves else []
+            {w: r for w, r in self.app.prof_rows.items() if w != who}, work_out=work_out) if reserves else []
         for other, other_prof, with_r, without in effects:
             parts.append(("%s's %s: ~%d with these kept, ~%d without\n" % (
                 other, other_prof, with_r, without), "dim"))

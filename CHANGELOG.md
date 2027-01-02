@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Profession plans can start with recipes you know and materials you already have.** An orange or yellow craft can
+  shorten the guide without increasing shortages, transfers or the estimated cost where prices are known. Your chosen crafts come first.
+
 - **The to-do list says when a class quest that unlocks something is open.** That is poisons for a rogue, a hunter's pet, a warrior's
   stances, a shaman's totems, a druid's Bear and Cat Form, a warlock's demons, a paladin's Redemption, the first spell of a priest's
   race, and the mounts at level 40. The line names the next step, who has it and how far that is. Click it for why it matters, what to

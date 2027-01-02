@@ -214,6 +214,8 @@ def estimate(result, gates, data, ids, observed, market, known):
     recipes = data.get("recipes", {}).get(route.name, {})
     lessons = materials = 0
     seen = {name.lower() for name in known if name}
+    # A known recipe can have a different name from the item it produces.
+    seen.update(row["entry"]["craft"].lower() for row in result["steps"] if row["entry"].get("held"))
     rows = []
     for row in result["steps"]:
         entry = row["entry"]
