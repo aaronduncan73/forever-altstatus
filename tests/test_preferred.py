@@ -27,6 +27,16 @@ class Rules(unittest.TestCase):
             self.assertEqual(route.prefer([], 1), [])
             self.assertEqual((route.plan, route.make), (plain.plan, plain.make))
 
+    def test_tools_are_marked_before_shortening_the_guide(self):
+        tools = {s["craft"] for data in profplan.R.ROUTES.values() for s in data["steps"] if s.get("tool")}
+        self.assertEqual(tools, {"Runed Copper Rod", "Runed Silver Rod", "Runed Golden Rod",
+                                 "Runed Truesilver Rod", "Runed Arcanite Rod", "Arclight Spanner",
+                                 "Gyromatic Micro-Adjustor"})
+        route = self.route(to=96)  # The guide's 95-100 step is cut short by the target.
+        self.assertEqual(route.plan[-1]["crafts"], 1)
+        route.prefer([self.woolen(route, until="grey")], 95)
+        self.assertIn((95, 96, "Woolen Bag"), ranges(route))
+
     def test_it_stays_inside_its_colours_and_leaves_no_gap(self):
         for until, end in (("orange", 85), ("yellow", 95), ("grey", 105)):
             route = self.route()

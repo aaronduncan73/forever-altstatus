@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- **Profession plans can start with recipes you know and materials you already have.** An orange or yellow craft can
+  shorten the guide without increasing shortages, transfers or the estimated cost where prices are known. Your chosen crafts come first.
+
 ## 1.100.0
 
 The program says when an important class quest is open, and What next? picks up nearby quests before it leaves town.

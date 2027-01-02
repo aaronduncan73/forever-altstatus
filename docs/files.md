@@ -212,6 +212,7 @@ What every tab uses.
 | `professions/rankquests.py` | The quest that earns a profession's rank, and how far it is. |
 | `professions/recipefind.py` | The Find box on Professions, and which profession to open there. |
 | `professions/tab_professions.py` | The Professions tab. |
+| `professions/heldplan.py` | Price and check a plan against available stock before using a known craft. |
 | `professions/profplan.py` | The levelling plan for a profession. |
 | `professions/profroutes.py` | The usual route for each profession. |
 | `professions/skillup.py` | SkillUp Forever's recipe data. |
@@ -406,6 +407,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `professions/learnable.py` | Recipes a character has the skill for and doesn't know yet. |
 | `professions/pooled.py` | How many of a recipe could be made with what several characters hold. |
 | `professions/practice.py` | The cheapest way up for a profession that no guide covers. |
+| `professions/heldcrafts.py` | Which known crafts can use spare materials before the guide resumes. |
 | `professions/preferred.py` | Crafts a player would rather level with: how long each stays in a plan, and where it fits. |
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |

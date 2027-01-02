@@ -27,10 +27,12 @@ class Pick:
     learn: int          # the skill it can be made from
     until: str = USUAL
     cost: float = 0.0   # materials for one, to settle a tie
+    limit: int | None = None  # an earlier stop when only part of the range is affordable
 
     @property
     def ends(self):
-        return self.levels[END[self.until]]
+        end = self.levels[END[self.until]]
+        return end if self.limit is None else min(end, self.limit)
 
     def chance(self, skill):
         _, yellow, green, grey = self.levels
@@ -79,6 +81,9 @@ def rework(steps, picks, start):
     """The steps with the picks in place of the guide's own from `start` on. Every point stays covered."""
     out = []
     for step in steps:
+        if step.get("tool"):
+            out.append(step)
+            continue
         for low, high, pick in _runs(step["from"], step["to"], picks, start):
             if pick is None:
                 out.append(_part(step, low, high))
