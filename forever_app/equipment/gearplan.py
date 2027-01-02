@@ -514,9 +514,10 @@ class ZoneXP:
         rewards = {i: gain for i, gain in (rewards or {}).items()
                    if not raidquests.missing(gates, i, done, lockouts, rules)}
         source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
+        time = time or routes.Time()
+        source = source.with_followed(time.follow)
         todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
-        time = time or routes.Time()
         options = routes.RouteOptions(level, pace, rewards, time, first, max(above, 3),
                                       "H" if race in HORDE_RACES else "A", where[0] if where else None)
         quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished,
@@ -850,6 +851,18 @@ class ZoneXP:
             if qid in self.records:
                 view.records[qid] = self.character_record(qid, skills, reps, spells, names)
         view._quests = {qid: view.records[qid] for qid in self._quests}
+        return view
+
+    def with_followed(self, quests):
+        """Class quests belong to no zone, so they are only offered to somebody who chose to do them."""
+        mine = self.quests()
+        more = {qid: self.records[qid] for qid in quests if qid in self.records and qid not in mine
+                and not self.instance_of(self.records[qid]["zone"])}
+        if not more:
+            return self
+        from copy import copy
+        view = copy(self)
+        view._quests = {**mine, **more}
         return view
 
     def conflict(self, a, b):

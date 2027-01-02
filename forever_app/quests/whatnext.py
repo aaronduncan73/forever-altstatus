@@ -85,13 +85,15 @@ class Evening:
             return frozenset()
         row = self.app.by_name[self.who]
         done = self.app.reference.plan.completed.get(self.who, set()) | set(self.sitting.done)
-        return chains.open_steps(zx.chain_line(self.sitting.following, row["class"], row["race"]), done,
+        alone = [(self.sitting.following, 1, "")]           # a chain of one quest
+        return chains.open_steps(zx.chain_line(self.sitting.following, row["class"], row["race"]) or alone, done,
                                  self.app.quest_logs.get(self.who, ()))
 
     def chain(self, parts, zx, stops):
         """That the route follows a chain, and the way back."""
         steps = self.steps(zx)
         if not steps:
+            self.app.characters_tab.class_quests.on_route_page(parts, self.who, self.sitting.done)
             return
         parts += [("\nFollowing the chain of ", "sub"), (zx.records[self.sitting.following]["name"], "", ("quest", self.sitting.following)),
                   (" (your choice)  ·  ", "sub"), ("Back to the suggested route", "link", ("call", partial(self.follow, 0))), ("\n", "")]

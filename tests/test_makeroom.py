@@ -274,7 +274,7 @@ class InTheWindow(unittest.TestCase):
             room.open(cora)
             text = app.panel.drawer_text.get("1.0", "end")
             self.assertRegex(text, r"2 of \d+ bag slots free, and 5 in the Small Ammo Pouch\.")
-            low = [a for a in alerts.found(cora, (app.by_name[cora], [], app.bags[cora], {}), app.routes) if a.kind == todo.BAGS]
+            low = [a for a in alerts.found(cora, alerts.Known(app.by_name[cora], [], app.bags[cora], {}), app.routes) if a.kind == todo.BAGS]
             self.assertEqual([a.amount for a in low], [2])
 
     def test_to_whoever_can_learn_or_open_it(self):

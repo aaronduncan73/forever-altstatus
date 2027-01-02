@@ -330,6 +330,14 @@ class TrainingView:
                       ("Map", "link", ("call", partial(self.tab.app.zones_tab.open_outdoor, zone=trainer["zone"], who=self.who,
                                                        stop=(x, y, None, trainer["name"])))), ("\n", "")])
 
+    def skills(self, parts, needed):
+        """The skills that a spell needs, and the quest that Poisons come from."""
+        for skill, rank in needed:
+            label = "Poisons" if skill == 40 else f"skill {skill}"
+            parts.append((f"   needs {label} {rank}", "dim"))
+            if (skill, rank) == (40, 1) and (way := self.tab.app.characters_tab.class_quests.for_poisons(self.who)):
+                parts += [(", from a ", "dim"), ("class quest", "link", ("call", way))]
+
     def render(self):
         if not self.tab.nav["open"] or not self.tab.nav["stack"] or self.tab.nav["stack"][-1] is not self.visit:
             return
@@ -386,10 +394,7 @@ class TrainingView:
                               (spell_name(spell), "", ("url",
                                f"https://www.wowhead.com/forever/spell={spell}")),
                               ("   " + cost, "gain" if "cost" in lesson else "dim")])
-                if lesson.get("skills"):
-                    for skill, rank in lesson["skills"]:
-                        label = "Poisons" if skill == 40 else f"skill {skill}"
-                        parts.append((f"   needs {label} {rank}", "dim"))
+                self.skills(parts, lesson.get("skills") or ())
                 if lesson.get("talent") and group == "conditional":
                     parts.append(("   talent " + spell_name(lesson["talent"]), "dim"))
                 if prev and self.row.get("known_spells"):

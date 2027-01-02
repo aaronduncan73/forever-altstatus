@@ -21,6 +21,7 @@ class Known(NamedTuple):
     letters: Sequence
     bag: dict | None
     professions: dict
+    unlocks: Sequence = ()      # (classquests.Unlock, what to do, where it leads) of each class quest that is open
 
 
 class Actions(NamedTuple):
@@ -45,12 +46,14 @@ class Alert(NamedTuple):
 
 def found(name, known, actions, catalogue=None):
     """Every Alert of one character."""
-    row, letters, bag, professions = known
+    row, letters, bag, professions = known[:4]
     count = len(voidquest.training(row, catalogue)["now"])
     if count:
         yield Alert(todo.SPELLS, "warn", f"{count} to train", f"Spells to train now · {count}",
                     ("call", partial(actions.open_training, name)), count,
                     "Learn %s" % plural(count, "new spell"))
+    for unlock, what, link in known.unlocks:
+        yield Alert(todo.CLASS, "warn", "quest: " + unlock.what, what, ("call", link), unlock.level, what, about=unlock.key)
     urgent = soon(letters)
     if urgent:
         yield mail_alert(name, urgent)

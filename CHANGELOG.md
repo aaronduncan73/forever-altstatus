@@ -1,5 +1,17 @@
 # What's new
 
+## Unreleased
+
+- **The to-do list says when a class quest that unlocks something is open.** That is poisons for a rogue, a hunter's pet, a warrior's
+  stances, a shaman's totems, a druid's Bear and Cat Form, a warlock's demons, a paladin's Redemption, the first spell of a priest's
+  race, and the mounts at level 40. The line names the next step, who has it and how far that is. Click it for why it matters, what to
+  have with you, every step and the way there. It goes when the spell is learned or the quest is done, or when you hide it.
+- **Next levels names the class quests that come up, and what to have ready,** such as Lockpicking 80 for Poisons. Smaller ones, such as
+  Aquatic Form or a Whirlwind weapon, are there too, without a line in the to-do list.
+- **What next? can start with a class quest.** They give little XP and belong to no zone, so it left them out without saying so, even when
+  you chose to follow one. Now it names the one that is open, and **Put it first** starts the route with it.
+- **Spells to train leads to the quest for Poisons** wherever a spell needs it.
+
 ## 1.99.1
 
 Corrections to how dungeon runs are recorded, from the first real run with the companion addon.

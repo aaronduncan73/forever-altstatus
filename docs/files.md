@@ -167,6 +167,7 @@ What every tab uses.
 | `characters/alerts.py` | What needs doing for a character. |
 | `characters/progressui.py` | The Progress page, and the file with how each character was at every logout. |
 | `characters/trainingcost.py` | What the training in the to-do list costs, and the words for who pays for it. |
+| `characters/classquests.py` | Class quests that unlock something: what is open, who has the next step, and the pages. |
 | `characters/comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
 | `characters/reminderui.py` | Your own reminders in the to-do list. |
 | `characters/sending.py` | What your characters could send each other: quest items and recipes. |
@@ -410,6 +411,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |
 | `professions/training.py` | Where to learn a profession's next rank or a weapon skill, and when. |
 | `quests/chains.py` | Whether to carry on with a quest chain that a stop opens up, or to move on. |
+| `quests/classquests.py` | Class quests that unlock something, such as poisons or a pet: the list, and how far a character is. |
 | `quests/checklist.py` | One row for each thing a quest asks for: how much is done, and what is left. |
 | `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |

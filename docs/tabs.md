@@ -75,8 +75,15 @@ included.
 **Flight points to pick up**, on a character's page, lists the ones they haven't learned, with the travel time and a map.
 Those in zones with quests for them come first. It needs the companion addon and one look at a flight master's map.
 
-**Next levels**, on a character's page, lists what the next ten levels bring: spells to train and their cost, dungeons,
-profession ranks, and better gear they have, can make or can get from a quest but can't wear yet. The gear comes from
+**Class quests** that unlock something a character plays with from then on, such as poisons, a pet, a stance, a totem or a
+form, have a line near the top of the list as soon as they are open. It names the next step, who has it and how far that is.
+Click it for why it matters, what to have with you, the steps and the way there. **Put it first in What next?** starts the
+route with it. The line goes when the spell is learned or the quest is done, and **Class quests** on a character's page
+lists them all. It needs DataStore's record of the spells they know and the quests they have done. Lockpicking skill
+isn't recorded, so the page for Poisons only says what to have.
+
+**Next levels**, on a character's page, lists what the next ten levels bring: spells to train and their cost, dungeons, class
+quests and what to have ready for them, profession ranks, and better gear they have, can make or can get from a quest but can't wear yet. The gear comes from
 **Find upgrades**, so it reaches as far as **Levels ahead** there.
 
 **Add a reminder**, below the characters, puts your own words in the list for the picked character. Click the reminder to

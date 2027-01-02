@@ -40,14 +40,17 @@ class ComingUp:
         checked = self.gear(news, who, level)
         cost = self.spells(news, who, level)
         last = min(MAX_LEVEL, level + AHEAD)
+        open_now = self.app.characters_tab.class_quests.next_levels(news, who, AHEAD)
         if cost:
             parts.append(("Spells up to level %d cost %s in all. They have %s.\n" % (
                 last, altdata.coin(cost), altdata.money(row["copper"] or 0)), ""))
+        if open_now:
+            parts += [("\nOpen now\n", "sub"), *open_now]
         for at in range(level + 1, last + 1):
             if news[at]:
                 parts.append(("\nLevel %d\n" % at, "sub"))
                 parts += news[at]
-        if not any(news.values()):
+        if not any(news.values()) and not open_now:
             parts.append(("Nothing is known for levels %d to %d.\n" % (level + 1, last), "dim"))
         if not checked:
             parts.append(("\nPress Find upgrades on Equipment to add better gear they could soon wear.\n", "dim"))

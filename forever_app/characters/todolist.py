@@ -53,7 +53,7 @@ class TodoList:
         self.points = TalentPoints(self.app)
         self.steps = NextSteps(self)
         self.game = GameList(self)              # the same list in the game
-        self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
+        self.waiting = []                       # lines whose nearest trainer or quest giver isn't worked out yet
         self.money = trainingcost.NOTHING       # whose gold pays for what, as the lines say it
 
     def build(self, parent):
@@ -160,7 +160,10 @@ class TodoList:
         where, link = alert.where, alert.link
         if alert.kind == todo.SPELLS:
             where = "Any %s trainer" % self.app.by_name[who]["class"]
-            self.waiting.append(who)
+            self.waiting.append(task)
+        elif alert.kind == todo.CLASS:
+            where = ""
+            self.waiting.append(task)
         elif alert.kind == todo.RANK:
             place = self.app.panel.rank_trainer(who, alert.about, NEXT_RANK[alert.amount][0])
             where = place_words(place) if place else where[:1].upper() + where[1:]
@@ -212,12 +215,13 @@ class TodoList:
         """One character at a time, so that the window opens without waiting for the routes."""
         if not self.waiting:
             return
-        who = self.waiting.pop(0)
-        where = self.nearest(who, self.app.by_name[who]["class"])
+        lacking = self.waiting.pop(0)
+        where = self.tab.class_quests.where(lacking.who, lacking.about) if lacking.kind == todo.CLASS else \
+            self.nearest(lacking.who, self.app.by_name[lacking.who]["class"])
         if where:
-            self.tasks = [self.at(task, who, where) for task in self.tasks]
+            self.tasks = [self.at(task, lacking, where) for task in self.tasks]
             for iid, task in self.lines.items():
-                if (found := self.at(task, who, where)) is not task:
+                if (found := self.at(task, lacking, where)) is not task:
                     self.lines[iid] = found
                     self.table.tree.set(iid, "Where", where)
                     self.table.keys[iid]["Where"] = where.lower()
@@ -227,8 +231,8 @@ class TodoList:
             self.game.follow()
 
     @staticmethod
-    def at(task, who, where):
-        return task._replace(where=where) if (task.who, task.kind) == (who, todo.SPELLS) else task
+    def at(task, lacking, where):
+        return task._replace(where=where) if (task.who, task.key) == (lacking.who, lacking.key) else task
 
     # ---- In the window ---------------------------------------------------------------
     def whose(self):

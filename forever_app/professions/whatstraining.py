@@ -148,22 +148,27 @@ def merge(data, cls, base):
     return rows
 
 
-def groups(data, row, base, race, side, eligible):
-    cls = row.get("class", "").upper()
-    level = row.get("level") or 0
-    known = set(row.get("known_spells") or ())
-    result = {k: [] for k in ("known", "now", "later", "blocked", "unknown",
-                              "pet", "conditional", "extra", "tomes")}
-    lessons = result["lessons"] = merge(data, cls, base)
-    quest = set(data.get("quests", {}).get(cls, ()))
-    talents = {s["talent"] for s in lessons.values() if s.get("talent")}
-    # A recorded top rank implies its prerequisites. Some ranks have two.
+def with_earlier(known, lessons):
+    """These spells and the lower ranks of each. A recorded top rank implies its prerequisites. Some ranks have two."""
+    known = set(known)
     pending = list(known)
     while pending:
         for prev in lessons.get(pending.pop(), {}).get("requires", ()):
             if prev not in known:
                 pending.append(prev)
                 known.add(prev)
+    return known
+
+
+def groups(data, row, base, race, side, eligible):
+    cls = row.get("class", "").upper()
+    level = row.get("level") or 0
+    result = {k: [] for k in ("known", "now", "later", "blocked", "unknown",
+                              "pet", "conditional", "extra", "tomes")}
+    lessons = result["lessons"] = merge(data, cls, base)
+    quest = set(data.get("quests", {}).get(cls, ()))
+    talents = {s["talent"] for s in lessons.values() if s.get("talent")}
+    known = with_earlier(row.get("known_spells") or (), lessons)
     for spell, s in sorted(lessons.items(), key=lambda pair: (pair[1]["level"], pair[0])):
         at = s["level"]
         if s.get("race", race) != race or s.get("faction", side) != side:

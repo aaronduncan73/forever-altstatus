@@ -8,14 +8,14 @@ from forever_altstatus.wording import plural
 
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
 SPELLS, POINTS, SUPPLIES, SEND, RESTED = "spells", "points", "supplies", "send", "rested"
-HAND_IN, NEXT, BEGIN, SAVED, LOCKED = "hand-in", "next", "begin", "saved", "locked"
+HAND_IN, NEXT, BEGIN, SAVED, LOCKED, CLASS = "hand-in", "next", "begin", "saved", "locked", "class"
 WEEK, DAY = dt.timedelta(days=7), dt.timedelta(days=1)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, NEXT, RANK, GOAL, GEAR, SPELLS, POINTS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
+ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, CLASS, HAND_IN, NEXT, RANK, GOAL, GEAR, SPELLS, POINTS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
 # How much each says for playing a character. Quests don't: everybody always has some.
-WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, POINTS: 9,
+WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, CLASS: 14, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, POINTS: 9,
          BEGIN: 8, SUPPLIES: 7, SEND: 7, LOCKED: 5, RESTED: 6}
 # What many characters have at once. In a list for everyone it is one line for all of them.
 FEW = 3                         # characters: each one's next stop is in the list for everyone when there are no more

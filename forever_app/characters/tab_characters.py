@@ -16,6 +16,7 @@ from tkinter import ttk
 from forever_app.characters.alerts import STALE_SECONDS, Actions, AlertCells, Known, char_alerts, found, summary_alerts
 from forever_app.start import companionnotice
 from forever_altstatus import bagsize, todo
+from forever_app.characters.classquests import ClassQuests
 from forever_app.characters.comingup import ComingUp
 from forever_app.characters.flightgaps import FlightGaps
 from forever_ui import textlinks
@@ -69,7 +70,7 @@ class CharactersTab:
         self.notebook = notebook
         self.todo = TodoList(self)
         self.progress = ProgressBook(app)
-        self.coming_up, self.flights = ComingUp(app), FlightGaps(app)
+        self.class_quests, self.coming_up, self.flights = ClassQuests(app), ComingUp(app), FlightGaps(app)
         self.fitted = None              # the width the columns were last chosen for
 
     def bind_navigation(self, nav):
@@ -298,9 +299,10 @@ class CharactersTab:
         return char_alerts(name, *self.known(name))
 
     def known(self, name):
-        app = self.app
+        app, quests = self.app, self.class_quests
         known = Known(app.by_name.get(name) or {}, app.mail.get(name) or (), app.bags.get(name),
-                      app.prof_rows.get(name) or {})
+                      app.prof_rows.get(name) or {},
+                      [(way.unlock, quests.what(name, way), partial(quests.open_one, name, way.unlock.key)) for way in quests.waiting(name)])
         return known, Actions(app.routes.rank_hint, app.panel.open_training, app.routes.open_rank), app.trainer_data
 
     def install_companion(self):
@@ -482,7 +484,8 @@ class CharactersTab:
             parts.append(("\n", ""))
         parts.append(("\n", ""))
         parts.append(("Spells to train", "link", ("call", lambda: self.app.panel.open_training(name))))
-        parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
+        parts += [("   ·   " + voidquest.CREDIT + "   ·   ", "dim"), ("Class quests", "link", ("call", partial(self.class_quests.open, name))),
+                  ("\n", "")]
         parts += [("Nearest services", "link", ("call", lambda: self.app.panel.open_services(name))), ("   ·   ", "dim"),
                   ("Flight points to pick up", "link", ("call", partial(self.flights.open, name))), ("\n", "")]
         alerts = self.alerts_for(name)
