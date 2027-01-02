@@ -100,7 +100,7 @@ def _opened(test, folder):
         gc.collect()        # here, not later on some worker thread, which Tcl doesn't allow
 
 
-def until(ui, ready, seconds=20):
+def until(ui, ready, seconds=60):        # GitHub's Macs can take more than 20 for a route
     """Let the window work until `ready()`."""
     end = time.monotonic() + seconds
     while not ready():
