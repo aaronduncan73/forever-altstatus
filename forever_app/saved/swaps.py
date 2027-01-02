@@ -13,6 +13,8 @@ from forever_altstatus.journeys import exchange
 
 NEW, SAME, NEWER, OLDER = "New", "You have this", "Newer than you have", "Older than you have"
 TAKEN = NEW, NEWER  # ticked to start with
+WHOLE = "forever-altstatus.share"       # a file with every kind of recording in it, each a document of its own (bundle.py)
+LIMIT = 8 * 1024 * 1024                 # bytes of a file. Discord takes 10 MB
 HEAD = "format", "version", "sender", "by", "licence"
 
 
@@ -22,6 +24,10 @@ def is_sender(value):
 
 def is_month(value):
     return isinstance(value, str) and bool(re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", value))
+
+
+def new_sender():
+    return uuid4().hex
 
 
 class Swap:
@@ -66,12 +72,21 @@ class Swap:
             raise ValueError(f"The file has the same {self.things[:-1]} twice.")
         return found
 
+    def part(self, doc):
+        """This kind's document out of a file that holds every kind, or the document as it is."""
+        if not isinstance(doc, dict) or doc.get("format") != WHOLE or not isinstance(doc.get("parts"), list):
+            return doc
+        found = next((part for part in doc["parts"] if isinstance(part, dict) and part.get("format") == self.format), None)
+        if found is None:
+            raise ValueError(f"There are no {self.what} in this file.")
+        return found
+
     def bring(self, data, inbox=None):
         """-> (records, [what is wrong with others]) in the bytes of a file or of the clipboard: a document, or messages that hold
         parts of some. `inbox` keeps the parts from one time to the next."""
         text = data.decode("utf-8", "replace")
         if not messages.holds(text):
-            return self.unpack(messages.parse(data, f"a file of {self.what}")), []
+            return self.unpack(self.part(messages.parse(data, f"a file of {self.what}", LIMIT))), []
         records, (docs, wrong) = [], (inbox or messages.Inbox(f"a text of {self.what}")).take(text)
         for doc in docs:
             try:
@@ -83,7 +98,7 @@ class Swap:
     def read(self, path):
         """The records of a file. ValueError when anything in it is unexpected or missing."""
         with open(path, "rb") as stream:
-            data = stream.read(messages.LIMIT + 1)
+            data = stream.read(LIMIT + 1)
         inbox = messages.Inbox(f"a text of {self.what}")
         records, wrong = self.bring(data, inbox)
         if wrong or inbox.missing:
@@ -124,14 +139,14 @@ class Swap:
         """This copy's random number, made the first time something is shared."""
         me, records = self.load()
         if not me:
-            me = uuid4().hex
+            me = new_sender()
             self._store(me, records)
         return me
 
     def add(self, records):
         """Keep these. What the same player sent before for the same thing is replaced, never added to."""
         me, before = self.load()
-        self._store(me or uuid4().hex, {r.key: r for r in (*before, *records)}.values())
+        self._store(me or new_sender(), {r.key: r for r in (*before, *records)}.values())
 
     def remove(self, keys):
         me, before = self.load()

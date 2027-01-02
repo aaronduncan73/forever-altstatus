@@ -8,7 +8,7 @@ import shutil
 USER_FILES = ("altstatus-settings.json", "sv-path.txt", "gear-roles.json", "stat-weights.json",
               "quest-notes-personal.json", "dungeon-notes.json", "profession-plan.json",
               "map-journeys.json", "flight-times.json", "flight-log.json",
-              "shared-flights.json", "shared-quests.json", "progress.json",
+              "shared-flights.json", "shared-quests.json", "shared-characters.json", "progress.json",
               "wowhead-cache.json", "foreverbuilds-db.json.gz")
 USER_FOLDERS = ("icons", "portraits", "dungeon-maps")
 

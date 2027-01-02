@@ -140,6 +140,7 @@ and blur it. Write a distance as you see it at 100%:
 | An old picture or style | the provider's revision in `zoneart` | `test_map_visits` |
 | A shared route refused or misplaced | `dungeonshare` | `test_map_exchange` |
 | A shared quest or flight time refused, or counted twice | `forever_altstatus.messages` puts the text together, `swaps` checks what is in it | `test_messages`, `test_questshare`, `test_flightshare` |
+| A name or too much in the file that **Share** saves | `playshare` lists what may leave, `bundle` puts the parts together | `test_share` |
 
 ## The packages and the older names
 

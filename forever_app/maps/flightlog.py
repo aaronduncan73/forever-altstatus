@@ -10,9 +10,10 @@ import math
 from pathlib import Path
 import re
 from statistics import median
+from typing import NamedTuple
 
 from forever_app.maps import outdoor, travel
-from forever_app.program import folders, safefile
+from forever_app.program import errlog, folders, safefile
 from forever_altstatus.journeys import recorded
 
 FILE = "flight-log.json"
@@ -210,6 +211,28 @@ def summarise(om, flights):
         else:
             routes[f.side, f.start, f.end, f.via].append(f)
     return {route: total(route, found) for route, found in routes.items()}, dict(left_out)
+
+
+class Yours(NamedTuple):
+    """Everything this computer knows of your own flights."""
+    om: travel.OpenMap
+    flights: tuple
+    flown: dict             # summarise's routes
+    left_out: dict
+    trouble: bool           # the private file can't be read or saved, so these are only what the addon still holds
+
+
+def yours(loaded, addons):
+    """Keep the flights that were just read, and sum up all of them. `loaded` is the snapshot's data."""
+    om, trouble = travel.OpenMap(addons), False
+    fresh = (loaded.get("flights") or {}).get("flights") or ()
+    try:
+        keep(fresh)
+        fresh = stored()
+    except (OSError, ValueError, RecursionError):
+        errlog.note()
+        trouble = True
+    return Yours(om, fresh, *summarise(om, fresh), trouble)
 
 
 @dataclass(frozen=True)

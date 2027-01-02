@@ -16,7 +16,7 @@ def check(doc):
         raise ValueError("Unknown file of bundled flight times")
     out = {}
     for row in doc["flights"]:
-        if set(row) != FIELDS or not row["by"] or not 5 <= row["seconds"] <= 3600:
+        if set(row) != FIELDS or not isinstance(row["by"], list) or not 5 <= row["seconds"] <= 3600:
             raise ValueError("Invalid bundled flight time")
         out[row["side"], row["from"], row["to"]] = row["seconds"]
     return out

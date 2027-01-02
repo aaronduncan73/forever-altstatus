@@ -235,7 +235,7 @@ def create_window(root, found, session=None):
     app.inventory = InventoryFacts(app)
     app.auctions = Auctions(app)
     app.scope = "Combined" if app.combined else accounts.account(app.sv_dir)
-    root.title(f"{theme.APP_NAME}  ·  {app.scope}")
+    root.title(f"{theme.APP_NAME} {theme.VERSION}  ·  {app.scope}")
     window = MainWindow(app)
     try:
         _build_window(window, root, callbacks)

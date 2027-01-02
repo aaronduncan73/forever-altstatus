@@ -113,6 +113,8 @@ On every tab:
 - **Ctrl+K** searches everything as you type: items, quests, people, zones, characters, features and help.
 - The window refreshes by itself when the game saves, at logout or `/reload`. **F5** does it now.
 - **View > Settings...** has most settings in one window. **Ctrl+plus** and **Ctrl+minus** change the text size.
+- **Share…** saves one file with what you recorded: how long quests and flights take, what kills give and where things drop.
+  Send it to a friend, or import theirs. [What is in it, and what never is](docs/tabs.md#sharing-what-you-recorded).
 - Right-click a tab that you never use to hide it. **View > Tabs** brings it back.
 
 On a Mac, use Cmd for Ctrl.
@@ -142,7 +144,7 @@ To back up your settings and notes, close the program and copy their folder:
 
 ## Internet and privacy
 
-The program uploads nothing. It downloads item names, icons, item stats, shared quest notes and character pictures when
+The program uploads nothing. **Share…** only saves a file, and you decide who gets it. It downloads item names, icons, item stats, shared quest notes and character pictures when
 it needs them. It asks for items by their number, and for pictures by your characters' names, from Blizzard's public
 armory.
 

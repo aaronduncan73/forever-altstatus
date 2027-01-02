@@ -124,7 +124,8 @@ Only hand-ins marked `complete = true` were observed from acceptance. Older and 
 available for diagnostics but cannot displace Questie times or enter a quest-time export.
 The planner blends one or two complete observations with the work estimate. At four or more it
 uses the median of the faster half, rounded down to a whole sample count. A measured time counts
-as at least 30 seconds for planning. Only the existing quest timing format is shared.
+as at least 30 seconds for planning. What **Share…** sends of a ledger is listed field by field in `playshare.py`: a new field
+stays on the computer until it is added there.
 
 When a profession gains a skill point, the addon reads the known recipes' difficulty while the
 window is available. Full schematic scans after crafting stay batched at 30 seconds.

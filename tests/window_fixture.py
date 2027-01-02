@@ -1,5 +1,5 @@
 """A real Tk controller in a caller-owned root. No mainloop interception."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import time
 import gc
 from pathlib import Path
@@ -10,8 +10,10 @@ from unittest.mock import patch
 
 import altgui
 from forever_app.characters import progressui
-from forever_app.program import errlog, ownfiles
+from forever_app.maps import flightlog, flightshare, flighttimes
+from forever_app.program import errlog, folders, ownfiles
 from forever_app.quests import questshare
+from forever_app.saved import playshare
 from forever_app.window import tabfills, theme, widgets
 from forever_altstatus import screen
 
@@ -20,6 +22,23 @@ YOURS = ownfiles.SETTINGS_FILE
 WRITE = errlog.note
 EXPECTED = (OSError, ImportError)          # no network, no Windows, no optional addon
 FAULTS = []             # what the open window put in its error log and nobody looked at
+
+
+PRIVATE = [(owner, name, getattr(owner, name)) for owner, name in (
+    (questshare.SWAP, "path"), (flightshare.SWAP, "path"), (playshare.SWAP, "path"), (flightlog, "PATH"), (flighttimes, "PATH"))]
+
+
+@contextmanager
+def own_files(folder):
+    """What the window writes beside itself goes beside its characters, unless the test has another place for it. Nothing goes to
+    your Downloads, and no folder opens."""
+    with ExitStack() as patches:
+        for owner, name, usual in PRIVATE:
+            if getattr(owner, name) == usual:
+                patches.enter_context(patch.object(owner, name, Path(folder) / usual.name))
+        patches.enter_context(patch.object(folders, "downloads", lambda: str(folder)))
+        patches.enter_context(patch.object(folders, "reveal"))
+        yield
 
 
 @contextmanager
@@ -31,7 +50,7 @@ def opened(test, folder):
             patch.object(screen, "DENSITY", screen.DENSITY), \
             patch.object(tabfills, "PAUSE", 0), patch.object(ownfiles, "SETTINGS_FILE", settings), \
             patch.object(progressui, "path", lambda: str(folder) + "/progress.json"), \
-            patch.object(questshare.SWAP, "path", Path(folder) / questshare.SWAP.file), quiet_faults():
+            own_files(folder), quiet_faults():
         yield from _opened(test, folder)
         if FAULTS:
             raise AssertionError("The window only logged this, and the page it was for stayed empty or old:\n\n" + "\n".join(FAULTS))

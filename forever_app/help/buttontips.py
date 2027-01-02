@@ -27,6 +27,10 @@ TIPS = {
     "Fold the list": "Leave only the suggestion, and give the characters the room.",
     "Show the list": "Show what there is to do for every character.",
     "Hide this tab": "Take it out of the row of tabs. View > Tabs brings it back, and links and the search still open it.",
+    "Save for everybody": "Save the file in Downloads. Others may pass it on, and it may come with the program.",
+    "Save for one person": "Save the file in Downloads, only for whoever you send it to.",
+    "See everything": "Read the whole file before you send it.",
+    "Import a file": "Bring in the recordings that another player sent you. It shows what is new first.",
     "×": "Clear what you typed (Escape).",
     "Hidden (#)": "What you hid from the to-do list. Choose a line to bring it back.",
     "Retry save": "Try again to save the changes that couldn't be written.",
@@ -193,6 +197,8 @@ TIPS = {
 }
 
 PLACES = {
+    ("ToolBar", "Share"): "Save one file with what was recorded while you played, to send to a friend. Or import theirs.",
+    ("Import recordings", "Import"): "Keep everything that is new in the file.",
     ("StrategyBar", "Copy"): "Make the copy under this name.",
     ("UpgradeOptions", "More"): "A second role, how many levels ahead to look, gear sets, preferences and stat weights.",
     ("StrategyBar", "Apply"): "Take the parts you chose and keep the rest of yours.",

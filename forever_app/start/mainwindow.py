@@ -29,6 +29,10 @@ from forever_app.program.saving import Saving
 from forever_app.window.windowlayout import WindowLayout
 
 
+class ToolBar(ttk.Frame):
+    """The line at the top of the window. Its name is what buttontips knows its buttons by."""
+
+
 class MainWindow:
     """Own the controls and callbacks for one window instance."""
 
@@ -61,7 +65,7 @@ class MainWindow:
         self.menubar.pack(side="top", fill="x")
         self.app.who = self.who = CharacterChoice(self.app, self.refresh)
 
-        self.toolbar = ttk.Frame(self.app.root, name="toolbar")
+        self.toolbar = ToolBar(self.app.root, name="toolbar")
         self.app.toolbar = self.toolbar
         self.toolbar.pack(fill="x", padx=12, pady=(10, 0))
         ttk.Label(self.toolbar, text=theme.APP_NAME, style="Title.TLabel").pack(side="left")
@@ -105,6 +109,10 @@ class MainWindow:
         self.ask = AskAbout(self.app, self)
         help_button = ttk.Button(self.toolbar, text="?  Help", width=0, command=self.help.toggle)
         help_button.pack(side="right", padx=(0, 10))
+        self.share_button = ttk.Button(self.toolbar, text="Share…", width=0, command=self.share_all)
+        self.share_button.pack(side="right", padx=(0, 6))
+        self.loaded_label.pack_configure(after=self.share_button)       # where there is no room, this one is cut and no button
+        self.commands.add("share-all", "Share recordings", self.share_all, aliases=("export", "discord", "send recordings", "import recordings"))
 
     def _build_tabs(self):
         from forever_app.equipment.heldgear import HeldGear
@@ -305,6 +313,10 @@ class MainWindow:
         if self.app.reference.zones is None:
             return self.say(referencedata.NO_QUESTS)
         return questshareui.QuestTimes(self.app, self.again)
+
+    def share_all(self):
+        from forever_app.window import shareui
+        return shareui.open_window(self.app, self.again)
 
     def again(self):
         """Work everything out once more from the data that is here, because something else it counts with has changed."""

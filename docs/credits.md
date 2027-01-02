@@ -58,7 +58,7 @@ The community quest notes in `data/questnotes` are shared under
 Public credit on a note to be credited, or leave it empty to stay anonymous.
 
 Quest times and flight times that players let others share on are under the same licence. Those that come with the
-program name whoever wanted credit. Send your own with Data > Quest times and Data > Flight times.
+program name whoever wanted credit. Send your own with **Share…** at the top of the window, and choose **Save for everybody**.
 
 These are separate data files. The program itself stays MIT.
 

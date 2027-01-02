@@ -317,9 +317,10 @@ class HelpMenu:
         return plainfacts.show(self.app.root, [path for _account, path in self.app.folders], companion.addons_dir(self.app.sv_dir))
 
     def open_about(self):
-        win, text = self.text_window("About", width=72, height=14)
+        win, text = self.text_window("About", width=72, height=16)
         text.insert("end", "%s %s\n" % (theme.APP_NAME, theme.VERSION), "h")
-        for label, value in (("Account", self.app.scope), ("Saved data", "\n    ".join(p for _, p in self.app.folders)),
+        addon = companion.status(self.app.sv_dir)["installed"]
+        for label, value in (("Companion addon", addon or "Not installed"), ("Account", self.app.scope), ("Saved data", "\n    ".join(p for _, p in self.app.folders)),
                              ("Settings", ownfiles.SETTINGS_FILE), ("Error log", errlog.LOG_FILE),
                              ("Home page", self.REPO_PAGE)):
             text.insert("end", "%s\n" % label, "b")

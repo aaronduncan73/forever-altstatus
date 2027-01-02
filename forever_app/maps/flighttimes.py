@@ -252,6 +252,19 @@ def save(report, choices, path=None):
     return True
 
 
+def fill(report, path=None):
+    """Use other players' times where there is only an estimate so far, and leave every other time as it is. -> how many."""
+    path = path or PATH
+    data = stored(path)
+    theirs = set(data["source"].get("others", ()))
+    new = {r.key: r.seconds for r in report.rows if r.source == OTHERS and r.advice == USE and data["choices"].get(r.key, True)
+           and (r.key not in data["times"] or r.key in theirs)}
+    if any(data["times"].get(key) != seconds for key, seconds in new.items()):
+        source = {**data["source"], "others": sorted(theirs | set(new))}
+        safefile.replace_json(path, {**data, "source": source, "times": {**data["times"], **new}}, valid)
+    return len(new)
+
+
 def withdraw(left, path=None):
     """Stop using other players' times for the routes that aren't in `left` any more."""
     path = path or PATH

@@ -16,6 +16,15 @@ WIDE = 740
 NAMED = "That credit holds the name of one of your characters, guilds, realms or accounts. Use another alias."
 
 
+def credited(app, text, scrub):
+    """The credit in this text. ValueError when it names a character, a guild or an account of this computer."""
+    credit = exchange.credit(text)
+    guilds = {gear.get("guild") for gear in app.equipment.values()}
+    if scrub is None or scrub(credit) != credit or any(g and g.casefold() in credit.casefold() for g in guilds):
+        raise ValueError(NAMED)
+    return credit
+
+
 class Kind:
     """What these windows need to know of one kind of recording. Flights and quests each fill it in."""
     swap: swaps.Swap
@@ -156,10 +165,7 @@ class Share(Window):
 
     def document(self):
         """What is ticked, ready to send. ValueError says why it isn't."""
-        credit = exchange.credit(self.credit.get())
-        guilds = {gear.get("guild") for gear in self.app.equipment.values()}
-        if self.scrub is None or self.scrub(credit) != credit or any(g and g.casefold() in credit.casefold() for g in guilds):
-            raise ValueError(NAMED)
+        credit = credited(self.app, self.credit.get(), self.scrub)
         return self.kind.swap.pack(self.ticks.chosen, self.kind.swap.sender(), credit, self.reuse.get())
 
     def copy(self):
@@ -237,7 +243,7 @@ class Import(Window):
         if path:
             try:
                 with open(path, "rb") as stream:
-                    data = stream.read(messages.LIMIT + 1)
+                    data = stream.read(swaps.LIMIT + 1)
             except OSError as err:
                 self.say(f"{err} Nothing was changed.", theme.BAD)
             else:

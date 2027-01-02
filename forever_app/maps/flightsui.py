@@ -5,7 +5,7 @@ from pathlib import Path
 from tkinter import ttk
 
 from forever_app.equipment import gearplan
-from forever_app.maps import flightlog, flightshare, flightshareui, flighttimes, travel
+from forever_app.maps import flightlog, flightshare, flightshareui, flighttimes
 from forever_app.program import errlog
 from forever_app.window import theme
 
@@ -44,17 +44,8 @@ class FlightTimes:
     def read(self):
         """Your recorded flights, with those the addon still holds if the file can't be read."""
         self.addons = Path(self.app.game_addons or ".")
-        self.om = travel.OpenMap(self.addons)
-        fresh = (self.app.loaded.get("flights") or {}).get("flights") or ()
-        self.trouble = ""
-        try:
-            flightlog.keep(fresh)
-            fresh = flightlog.stored()
-        except (OSError, ValueError, RecursionError):
-            errlog.note()
-            self.trouble = "Your flight log could not be read or saved, so only the newest flights are shown. "
-        self.flights = fresh
-        self.flown, self.left_out = flightlog.summarise(self.om, fresh)
+        self.om, self.flights, self.flown, self.left_out, trouble = flightlog.yours(self.app.loaded, self.addons)
+        self.trouble = "Your flight log could not be read or saved, so only the newest flights are shown. " if trouble else ""
 
     def build(self, box):
         self.note = ttk.Label(box, justify="left", wraplength=theme.dense(780))

@@ -28,6 +28,7 @@ profession-plan.json
 /flight-log.json
 /shared-flights.json
 /shared-quests.json
+/shared-characters.json
 /*.flights.json
 /*.quests.json
 /progress.json

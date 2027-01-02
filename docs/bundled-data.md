@@ -50,7 +50,8 @@ times see [below](#times-that-players-send). There are none yet, so there is no 
 
 ## Times that players send
 
-Players share their quest times as text for Discord or as files (**Data > Quest times**). Before a release:
+Players send one file from **Share…** (`.share.json`), or only their quest times as text for Discord or a file (**Data > Quest times**).
+Both tools below take their own part out of a `.share.json`. Before a release:
 
 1. Save what they sent in one folder, under any names: the text of their messages, and the files. Several messages in one
    file do no harm, and neither does the rest of the chat.
@@ -59,7 +60,7 @@ Players share their quest times as text for Discord or as files (**Data > Quest 
    The same folder again changes nothing, so it can stay and grow from one release to the next.
 4. Commit both.
 
-Only times that their sender ticked as free to share on are taken, and both files are public. A quest's time comes with the
+Only times that their sender allowed others to share on are taken (**Save for everybody**, or the tick in the older windows), and both files are public. A quest's time comes with the
 program once three players agree on it, which means that they are within half and twice the middle one. Until then the program
 counts from what the quest asks for. `--forget NUMBER` takes a player out again.
 

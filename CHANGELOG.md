@@ -4,6 +4,14 @@
 
 Update the companion addon to version 1.23.0. The program offers **Update addon** when it starts.
 
+- **Share… at the top of the window saves everything useful in one file.** It holds how long your quests and flights took, and your time,
+  XP, kills, drops and loot by place. Click **Save for everybody** or **Save for one person**, and the file is in Downloads, ready to
+  drop into Discord. Names of characters, guilds and accounts, your gear, bags, bank, mail and gold, and the day and hour stay out, and
+  **See everything** shows the whole file first.
+- **Import a file…, in the same window, brings in everything that a friend sent.** Their quest times count in What next? and Zones, and
+  their flight times where there was only an estimate. Your own always come first. Their kills, drops and loot are kept for advice
+  that is still to come.
+- **The version is in the title bar,** so you can always see which one you have. **Help > About** also has the companion addon's.
 - **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
   seen in the current version. If the problem persists, it appears again.
 - **The companion now records dungeon runs.** It keeps time, XP, deaths, recognised bosses and party levels

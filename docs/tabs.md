@@ -17,6 +17,7 @@ you are on. [Dungeons and raids](dungeons.md) and [maps and journeys](maps.md) h
 - [Search](#search)
 - [Finding your way around](#finding-your-way-around)
 - [On your phone, or for a friend](#on-your-phone-or-for-a-friend)
+- [Sharing what you recorded](#sharing-what-you-recorded)
 
 ## Characters
 
@@ -194,7 +195,8 @@ be done already.
   left out. Each quest in the list below shows its own **Kill XP**, **Time** and **XP/hr**
   too ("~" means that none of your characters has done it yet). A quest's own page says how long it should take and
   where that comes from: your characters, other players, or what the quest asks for.
-- **Data > Quest times...** swaps those times with other players. **Share...** lists how long each quest took your characters.
+- **Share...**, at the top of the window, sends all of these times at once, [with everything else that helps](#sharing-what-you-recorded).
+- **Data > Quest times...** swaps only those times, and lets you choose quest by quest. **Share...** lists how long each quest took your characters.
   What you tick becomes a text to paste into Discord, in a channel or a private message, or a file to drop into the chat.
   It holds the quest, the character's level, the seconds and the month, and no name of a character, guild or account. A long
   text comes in parts, one for each message, and the window says which is next. **Import...** reads what you copied
@@ -516,3 +518,29 @@ gold and time played, and their pictures.
 Tick **Write it again whenever the game has saved something new**, and the program keeps the file up to date while it is
 open. Whoever the **Characters** menu left out when you saved the page stays out of it, and is never named there. Saved in a folder
 that your phone sees too, such as iCloud Drive, OneDrive or Dropbox, the page is up to date there as well. **Stop updating it**, in the same window, ends that. The file stays where it is.
+
+## Sharing what you recorded
+
+**Share…**, at the top of the window, puts everything that helps other players in one file. Click one of two buttons:
+
+- **Save for everybody:** others may pass the file on, and its numbers may come with the program, under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). If you typed a credit when you shared something before, it goes along.
+- **Save for one person:** only for whoever you send it to.
+
+The file goes into your Downloads, and that folder opens. Drop it into a chat such as Discord. You can always send everything again: your
+newer file takes the place of the older one.
+
+| In the file | Never in the file |
+|---|---|
+| How long each quest and flight took | Names of characters, guilds, accounts and realms |
+| Time, XP, kills, deaths and loot, by place and level | Gear, bags, bank, mail, and how much gold you have |
+| How long fights took, and which creatures gave what XP | What you sold, bought or auctioned |
+| What dropped where | The day or hour of anything, only the month |
+| Dungeon runs, with the levels of the party | Who was in the party |
+
+Each character is a number and a class. **See everything** shows the whole file before you send it.
+
+**Import a file…** brings in what somebody sent you. It says what is new, and keeps nothing until you press **Import**. Quest times count
+in What next? and Zones, and flight times where there was only an estimate. Your own always come first. Kills, drops and loot are kept,
+but nothing counts with them yet. Unusual times stay out. To take times out again, use **Data > Quest times...** and
+**Data > Flight times...**.

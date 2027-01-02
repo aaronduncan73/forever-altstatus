@@ -44,6 +44,30 @@ def show(path):
         webbrowser.open("file://" + path)
 
 
+def downloads():
+    """Where this computer puts downloads, or None when that folder isn't there."""
+    path = os.path.join(os.path.expanduser("~"), "Downloads")
+    if sys.platform == "win32":                 # it may have been moved to another drive
+        import winreg
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as key:
+                path = os.path.expandvars(winreg.QueryValueEx(key, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
+        except OSError:
+            pass                                # never moved
+    return path if os.path.isdir(path) else None
+
+
+def reveal(path):
+    """Open the folder of a file, with the file selected where this computer can do that."""
+    import subprocess
+    if sys.platform == "win32":
+        subprocess.Popen('explorer /select,"%s"' % os.path.normpath(path))
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", "-R", path])
+    else:
+        show(os.path.dirname(path))
+
+
 def trust_store():
     """A Mac app has no certificates for https of its own: use the ones packed with it."""
     if MAC_APP and not os.environ.get("SSL_CERT_FILE"):

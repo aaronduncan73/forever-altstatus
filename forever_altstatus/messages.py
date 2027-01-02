@@ -31,9 +31,9 @@ def _no_constant(name):
     raise ValueError("Invalid number " + name)
 
 
-def parse(data, what):
+def parse(data, what, limit=LIMIT):
     """The document in the bytes of a file or a text. Its reader still has to check everything in it."""
-    if len(data) > LIMIT:
+    if len(data) > limit:
         raise ValueError("The file is too large.")
     try:
         return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_once, parse_constant=_no_constant)

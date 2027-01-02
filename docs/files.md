@@ -84,6 +84,8 @@ From the game's files to plain facts about each character.
 | `saved/questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
 | `saved/questheadway.py` | One character's quest progress, from what is loaded. |
 | `saved/swaps.py` | What players swap, such as flight times and quest times: checks what comes in, and keeps it in a private file. |
+| `saved/playshare.py` | The play of your characters for other players: time, XP, kills, drops and loot, and nothing that names anybody. |
+| `saved/bundle.py` | The one file that **Share** writes, with every kind of recording in it. |
 
 ### The internet: `online/`
 
@@ -124,6 +126,7 @@ What every tab uses.
 | `window/pictures.py` | Pillow, if it is installed, and item icons as pictures. |
 | `window/settingsui.py` | View > Settings, and the caches. |
 | `window/swapui.py` | The two windows for that: one shares what is ticked, as text or as a file, and one brings in what others sent. |
+| `window/shareui.py` | **Share**, at the top of the window: one file with everything, and importing one. |
 | `window/tabchoice.py` | **View > Tabs**: which tabs there are. A link or the search still opens a hidden one. |
 
 ### Help: `help/`

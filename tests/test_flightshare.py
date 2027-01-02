@@ -216,13 +216,19 @@ class Review(Home):
         self.run_tool("reject", name)
         self.assertFalse(self.output.exists())
 
-    def test_no_permission_or_no_credit(self):
-        for doc in (packed(reuse=False), packed(by="")):
-            path = self.home / "x.flights.json"
-            path.write_text(json.dumps(doc))
-            with self.assertRaises(ValueError):
-                review.add(self.ledger, [path])
+    def test_no_permission(self):
+        path = self.home / "x.flights.json"
+        path.write_text(json.dumps(packed(reuse=False)))
+        with self.assertRaises(ValueError):
+            review.add(self.ledger, [path])
         self.assertFalse(self.ledger.exists())
+
+    def test_a_credit_is_optional(self):
+        path = self.home / "x.flights.json"
+        path.write_text(json.dumps(packed(by="")))
+        name = review.add(self.ledger, [path])[0].partition(": ")[0]
+        self.run_tool("approve", name, "--confirm-redistribution")
+        self.assertEqual(bundledflights.load.__wrapped__(self.output), {(1, 5, 3276): 132})
 
 
 class Names(unittest.TestCase):

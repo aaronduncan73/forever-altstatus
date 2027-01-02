@@ -37,7 +37,7 @@ def load(ledger):
     out = {}
     for row in json.loads(ledger.read_text(encoding="utf-8")):
         found, = flightshare.SWAP.unpack(row["file"])
-        if row["state"] not in STATES or not found.by or not found.reuse or key(found) in out:
+        if row["state"] not in STATES or not found.reuse or key(found) in out:
             raise ValueError("Invalid review of " + key(found))
         out[key(found)] = [row["state"], found]
     return out
@@ -53,8 +53,8 @@ def add(ledger, paths):
     rows, said, om = load(ledger), [], travel.OpenMap(None)
     for path in paths:
         for record in flightshare.SWAP.read(path):
-            if not record.by or not record.reuse:
-                raise ValueError(f"{Path(path).name} has no credit, or no permission to pass it on")
+            if not record.reuse:
+                raise ValueError(f"{Path(path).name} has no permission to pass it on")
             if flightshare.direct(om, record.route) is None or not flightshare.usual(om, record):
                 said.append(key(record) + ": left out, no such flight or an unusual speed")
             elif rows.get(key(record), [None, None])[1] == record:
@@ -88,7 +88,7 @@ def built(ledger):
     for (side, start, end), found in sorted(routes.items()):
         seconds, _ = flightshare.together(found)[side, start, end]
         rows.append({"side": side, "from": start, "to": end, "seconds": seconds,
-                     "flights": sum(len(r.samples) for r in found), "by": sorted({r.by for r in found})})
+                     "flights": sum(len(r.samples) for r in found), "by": sorted({r.by for r in found if r.by})})
     doc = dict(format=bundledflights.FORMAT, licence=exchange.LICENCE, flights=rows)
     bundledflights.check(doc)
     return (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
@@ -121,7 +121,7 @@ def main(argv=None, ledger=LEDGER, output=OUTPUT):
             print(sum(state == APPROVED for state, _ in load(ledger).values()), "approved flight times checked")
         elif args.action == "list":
             for name, (state, r) in load(ledger).items():
-                print(name, state, r.seconds, "s", len(r.samples), "flights", r.month, "by", r.by)
+                print(name, state, r.seconds, "s", len(r.samples), "flights", r.month, "by", r.by or "a player")
         elif args.action and args.items:
             if args.action == "add":
                 print("\n".join(add(ledger, args.items)))
