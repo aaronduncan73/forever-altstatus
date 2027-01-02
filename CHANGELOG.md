@@ -1,8 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.99.1
+
+Corrections to how dungeon runs are recorded, from the first real run with the companion addon.
 
 Update the companion addon to version 1.25.0. The program offers **Update addon** when it starts.
+
+These corrections were tried with the recording of that run, but not in the game yet, so please say if something looks wrong. Runs that
+were saved before keep their time and XP, but not the kills and bosses that they missed.
 
 - **Dungeon runs now have their kills, kill XP and bosses.** Inside a dungeon the game hides from addons which creature died, so a run
   had only its time and its XP. Kills are counted without the creature's level, and bosses by their loot and the fights you won.
