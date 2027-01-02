@@ -274,11 +274,18 @@ def _part(row):
                 **_metrics(row, "kills deaths"))
 
 
+def _moment(run, parts):
+    """1.23.0 and 1.24.0 began a run twice, as the game names the difficulty a second late. The first has next to nothing in it."""
+    seconds = _metrics(parts[0].get("s"), "fight way still town flight dead away")
+    return not run.get("difficulty") and len(parts) == 1 and not parts[0].get("xp") and sum(seconds.values()) < 10
+
+
 def _runs(rows):
     for r in _rows(rows, 100):
         parts = [p for p in _rows(r.get("parts"), 20) if _id(p.get("level")) and p["level"] <= 60]
-        if _id(r.get("map")) and _number(r.get("start"), 1, 4102444800) and parts:
+        if _id(r.get("map")) and _number(r.get("start"), 1, 4102444800) and parts and not _moment(r, parts):
             yield dict(name=_text(r.get("name")), partial=bool(r.get("partial")), bosses=[b for b in _list(r.get("bosses"), 50) if _id(b)],
+                       won=[name for e in _rows(r.get("encounters"), 50) if (name := _text(e.get("name")))],
                        parts=[_part(p) for p in parts], **_metrics(r, "map difficulty start at outside"))
 
 

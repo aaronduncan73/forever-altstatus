@@ -293,3 +293,66 @@ rosterNoise()
 portal()
 assert(not ForeverAltStatusDB.errors)
 print("Outside login, corpse return, roster noise and portal assembly passed.")
+
+-- What the game hides inside, as the first real run showed: both GUIDs of a death are secret, and so is the target's. The XP
+-- chat, the sources of loot and the result of a boss fight can be read. That the fight's name can be read is assumed.
+local SECRET = {}
+local function hiddenRun()
+    function issecretvalue(v) return v == SECRET end
+    COMBATLOG_XPGAIN_FIRSTPERSON_GROUP = "%s dies, you gain %d experience. (+%d group bonus)"
+    ForeverAltStatusDB = nil
+    g.t, g.kind, g.group, g.guids, g.ghost, g.diff, g.xp, g.level = 0, "none", {19,19,19,23}, nil, false, 0, 0, 20
+    local plain, target = g.npc, UnitGUID
+    function UnitGUID(unit) if unit == "target" and g.kind == "party" then return SECRET end return target(unit) end
+    local d = g.login()
+    enter() wait(1)
+    g.diff = 1 send("GROUP_ROSTER_UPDATE")
+    local r = d.runs[1]
+    assert(#d.runs == 1 and r.difficulty == 1 and not r.partial)
+    local p = r.parts[1]
+    local function paid(amount, group)
+        send("CHAT_MSG_COMBAT_XP_GAIN", ("Oven Rat dies, you gain %d experience. (+%d group bonus)"):format(amount, group))
+    end
+    send("PLAYER_TARGET_CHANGED")
+    send("PLAYER_REGEN_DISABLED")
+    -- Chat before anything was hidden. Then the other ways round, with two paid by one change of the bar. Then a grey one.
+    paid(84, 24) send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET) wait(.1) gain(84)
+    wait(5)
+    paid(96, 28) send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET) wait(.5)
+    send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET) paid(40, 12) wait(.1) gain(136)
+    wait(5)
+    send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET)
+    -- A death that isn't ours, and two creatures on one credit.
+    wait(5) send("UNIT_DIED", SECRET)
+    wait(5) send("UNIT_DIED", SECRET) paid(256, 74) send("PARTY_KILL", SECRET, SECRET) send("UNIT_DIED", SECRET) paid(256, 74)
+    wait(.2) gain(512)
+    assert(p.kills == 5 and p.mobs[0].n == 5 and p.mobs[0].xp == 732)
+    assert(p.xp.kill == 732 and (p.xp.other or 0) == 0 and p.xp.group == 212)
+    -- XP for something else is still something else.
+    wait(5) gain(50)
+    assert(p.xp.other == 50)
+    -- Only fights that were won, each once.
+    send("ENCOUNTER_END", 2741, "The Pastry Chef", 1, 5, 0)
+    assert(not r.encounters)
+    send("ENCOUNTER_END", 2741, "The Pastry Chef", 1, 5, 1)
+    send("ENCOUNTER_END", 2741, "The Pastry Chef", 1, 5, true)
+    send("ENCOUNTER_END", 2742, SECRET, 1, 5, 1)
+    send("ENCOUNTER_END", 2743, "Hidden", 1, 5, SECRET)
+    assert(#r.encounters == 2 and r.encounters[1].name == "The Pastry Chef" and not r.encounters[2].name)
+    -- A known boss by its loot, once, and nothing for an ordinary corpse.
+    function GetNumLootItems() return 1 end
+    for _, id in ipairs({ 644, 644, 598 }) do
+        function GetLootSourceInfo() return "Creature-0-0-1-2-" .. id .. "-a" end
+        send("LOOT_READY") send("LOOT_OPENED") send("LOOT_CLOSED") wait(3)
+    end
+    assert(#r.bosses == 1 and r.bosses[1] == 644)
+    -- Outside, where nothing is hidden, a line waits for its creature again.
+    leave() wait(5)
+    g.npc = 77 send("PLAYER_TARGET_CHANGED")
+    send("PARTY_KILL", "player", UnitGUID("target")) paid(30, 9) gain(30)
+    assert(p.kills == 5 and r.parts[1].xp.kill == 732 and next(d.mobs))
+    assert(not ForeverAltStatusDB.errors, (ForeverAltStatusDB.errors or {{}})[1].message)
+    g.npc, UnitGUID, issecretvalue = plain, target, nil
+end
+hiddenRun()
+print("A dungeon that hides its creatures passed.")

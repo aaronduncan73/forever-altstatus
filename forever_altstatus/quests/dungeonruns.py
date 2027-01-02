@@ -26,7 +26,7 @@ class Run:
     rest: int
     deaths: int
     kills: int
-    bosses: frozenset       # creature IDs
+    bosses: frozenset       # creature IDs, and the names of the fights that were won
     party: tuple            # the others' known levels, the highest of any part first
     known: bool             # whether everybody's level was known all the time
     partial: bool
@@ -40,7 +40,7 @@ class Run:
         return any(level >= self.levels[0] + CARRIED for level in self.party)
 
     def whole(self, last):
-        """Whether it got to the end. `last` are the creature IDs of its last boss, and without them nobody can say."""
+        """Whether it got to the end. `last` are the creature IDs and names of its last boss. Without them nobody can say."""
         return not self.partial and bool(self.bosses & set(last))
 
 
@@ -56,7 +56,7 @@ def run(row):
                sum(sum(part["s"].values()) - part["s"].get("away", 0) for part in parts), row.get("outside", 0),
                total("xp", "kill"), total("xp", "quest"), total("xp", "other"), total("xp", "rest"),
                sum(part.get("deaths", 0) for part in parts), sum(part.get("kills", 0) for part in parts),
-               frozenset(row["bosses"]), tuple(sorted((level for level in party if level), reverse=True)),
+               frozenset(row["bosses"]) | set(row.get("won", ())), tuple(sorted((level for level in party if level), reverse=True)),
                all(party), row["partial"])
 
 

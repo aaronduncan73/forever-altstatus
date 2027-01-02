@@ -148,6 +148,7 @@ The companion records up to 100 party-instance visits per character in `ledger.r
 | `outside` | Seconds outside between entry and the last exit. |
 | `partial` | True when a stretch wasn't seen, or it isn't certain that it was one run. |
 | `bosses` | Creature IDs of the bosses that died. The program knows which one is last. |
+| `encounters` | The boss fights that were won, each `id` (the fight's, not the creature's) and `name` as the game says it. |
 | `parts` | A new one whenever the character's level or the party changes: `level`, `party` (the others' levels, 0 when unknown), `s` and `xp` as in `rows`, `kills`, `deaths`, and `mobs` = { [creature level] = { n, xp } }. |
 
 The last row may have a `resume` checkpoint for the next login. Logging out inside pauses the clock.
@@ -169,6 +170,10 @@ A part holds up to four other levels, sorted with duplicates, and up to 80 mob l
 uses level 0. Up to 20 parts and 50 unique boss IDs are saved. Reaching a limit and losing detail marks the run
 partial. Boss IDs come from credited kills matched to observed boss units or the [bundled dungeon IDs](../data/atlasloot/NOTICE.txt).
 Encounter numbers are not creature IDs. A missing boss signal may leave a real clear unconfirmed.
+
+Inside a dungeon this client hides which creature died: both GUIDs of `PARTY_KILL` and `UNIT_DIED` are secret values. Each
+`PARTY_KILL` is then a kill at level 0, and XP chat that names a creature is kill XP. A boss counts when the character opens its
+loot, or by `ENCOUNTER_END`. The difficulty is 0 for about a second after the loading screen, which says nothing.
 
 It holds no names of players. `dungeonruns.py` divides all the XP by all the active time. It takes two whole runs at a similar
 level before they may change advice.

@@ -38,7 +38,10 @@ end
 local function readSlot(i)
     -- Coin-only slots carry a source even when there is no item link.
     local npc=L.Creature(Safe(GetLootSourceInfo,i))
-    if npc and not loot.skill then loot.creature=npc end
+    if npc and not loot.skill then
+        loot.creature=npc
+        if L.DungeonLoot then L.DungeonLoot(npc) end
+    end
     local link=Str(Safe(GetLootSlotLink,i))
     local id=link and tonumber(link:match("item:(%d+)"))
     if not id or not GetLootSlotInfo then return end

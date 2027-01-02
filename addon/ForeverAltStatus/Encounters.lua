@@ -2,8 +2,10 @@
 -- over at most 20 single-target fights per map, player level and level difference.
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
+local secret = issecretvalue or function() return false end
 local deaths, lines, formats = {}, {}, {}
 local target, fight, pause
+local blind                         -- inside a dungeon the game can hide from addons which creature died
 -- A death, the party's credit for it and its line in the chat come within this many seconds of each other, in any order.
 local SAME_KILL = 1.5
 -- So long after a death its corpse can still be looted to show that the kill was ours.
@@ -140,10 +142,33 @@ local function count(d)
     matchLine(d)
 end
 
+-- XP for a kill that nobody can put a creature to. The line in the chat names one, so it is never a quest's.
+local function pay(line)
+    line.context,line.runMob = L.Context(),L.DungeonMob(L.runPart)
+    L.Tag("kill",line.xp,line)
+    if line.rest>0 then L.Add("xp","rest",line.rest) end
+    if line.group>0 then L.Add("xp","group",line.group) end
+end
+
+-- The party's credit is counted. A death alone could be anybody's, and it can't be matched to a credit.
+local function hidden(party)
+    blind=true
+    if party then
+        L.DungeonMob(L.runPart,1)
+        L.Add(nil,"kills",1)
+        L.kills=L.kills+1
+    end
+    for i=#lines,1,-1 do
+        if not lines[i].unnamed and L.last-lines[i].t<=SAME_KILL then pay(table.remove(lines,i)) end
+    end
+end
+
 local function death(party, first, second)
     if L.blocked or not L.area then return end
     local id = (party and creature(second)) or creature(first) or (not party and creature(second))
+    if not id and L.runPart and secret(first) and (secret(second) or not party) then return hidden(party) end
     if not id or id<=0 then return end
+    blind=nil
     local guid
     if L.runPart then
         guid=party and Str(second) or Str(first)
@@ -202,6 +227,7 @@ local function xp(msg)
     -- Quest hand-ins also fire XP chat, before or after QUEST_TURNED_IN.
     -- Unnamed text alone is never evidence that a nearby death was ours.
     local line={xp=amount,rest=rest,group=group,t=L.last,unnamed=unnamed}
+    if blind and L.runPart and not unnamed then return pay(line) end
     -- Nearby deaths can straddle the credit event in the same frame.
     -- Prefer an unpaid party kill, even if another death arrived later.
     local fallback

@@ -3,6 +3,7 @@
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local limits = L.LIMITS
+local hidden = issecretvalue or function() return false end
 local BREAK = 30*60
 local PORTAL = 120                    -- assembly window on either side of the portal
 local run, trip, initial, roster
@@ -132,14 +133,22 @@ function L.DungeonTargets()
     bosses()
 end
 
-function L.DungeonKill(part,id,guid)
+local function boss(id)
+    if seen[id] or not (bossUnits[id] or A.DungeonBossIDs[id]) then return end
+    if #run.bosses<limits.bosses then
+        run.bosses[#run.bosses+1]=id
+        seen[id]=true
+    else run.partial=true end
+end
+
+-- A boss that is being looted is dead, also when the game didn't say who died.
+function L.DungeonLoot(id)
+    if L.runPart then boss(id) end
+end
+
+-- The creatures of one level, 0 where nobody knows it, with `kills` more of them.
+function L.DungeonMob(part,kills,guid)
     if not run or not mobCount[part] then return end
-    if not seen[id] and (bossUnits[id] or A.DungeonBossIDs[id]) then
-        if #run.bosses<limits.bosses then
-            run.bosses[#run.bosses+1]=id
-            seen[id]=true
-        else run.partial=true end
-    end
     local level=levels[guid] or 0
     local m=part.mobs[level]
     if not m then
@@ -148,8 +157,25 @@ function L.DungeonKill(part,id,guid)
         m={n=0,xp=0}
         part.mobs[level]=m
     end
-    m.n=m.n+1
+    m.n=m.n+(kills or 0)
     return m
+end
+
+function L.DungeonKill(part,id,guid)
+    if not run or not mobCount[part] then return end
+    boss(id)
+    return L.DungeonMob(part,1,guid)
+end
+
+-- A boss fight that was won. Its number isn't the creature's, so the name goes with it, and the program looks that up.
+local function won(id,name,_,_,success)
+    id,success=Num(id),not hidden(success) and success
+    if not L.runPart or not id or (success~=1 and success~=true) then return end
+    local list=run.encounters or {}
+    for _,old in ipairs(list) do if old.id==id then return end end
+    if #list>=limits.bosses then run.partial=true return end
+    list[#list+1]={id=id,name=Str(name)}
+    run.encounters=list
 end
 
 local function start(id,name,diff,partial)
@@ -236,6 +262,10 @@ local function resumeTrip()
 end
 
 local function enter(id,name,diff)
+    -- For a moment after the loading screen the game gives 0, which says nothing.
+    if run and run.map==id then
+        if diff==0 then diff=run.difficulty elseif run.difficulty==0 then run.difficulty=diff end
+    end
     local changed=run and (run.map~=id or run.difficulty~=diff)
     if not run or changed or (trip and now()-run.at>=BREAK) then
         if changed and not trip and not initial then run.at=now() end
@@ -281,6 +311,7 @@ end
 
 L.On("CHAT_MSG_SYSTEM",reset)
 L.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",bosses)
+L.On("ENCOUNTER_END",won)
 L.On("UNIT_TARGET",function(unit)
     if L.runPart and party[Str(unit)] then L.DungeonTarget(unit.."target") end
 end)

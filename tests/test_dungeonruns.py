@@ -54,6 +54,21 @@ class DungeonRuns(unittest.TestCase):
         for asked in ((36, 21, LAST), (36, 18, LAST, 2), (36, 18, set())):
             self.assertFalse(dungeonruns.comparable(runs, *asked))
 
+    def test_a_fight_that_was_won_counts_by_its_name(self):
+        row = sample(encounters={1: dict(id=2741, name="The Pastry Chef"), 2: dict(id=2742)})
+        row["bosses"] = {}
+        run, = read(row)
+        self.assertEqual(run.bosses, {"The Pastry Chef"})
+        self.assertTrue(run.whole({642, "The Pastry Chef"}))
+        self.assertFalse(run.whole(LAST))
+
+    def test_the_moment_before_the_difficulty_was_known_is_no_run(self):
+        moment = sample()
+        moment.update(difficulty=0, bosses={}, parts=[dict(moment["parts"][0], s=dict(still=0.95), xp={}, kills=0, deaths=0, mobs={})])
+        self.assertEqual(len(read(moment, sample())), 1)
+        short = dict(moment, parts=[dict(moment["parts"][0], s=dict(still=12))])
+        self.assertEqual(len(read(short)), 1)
+
     def test_no_time_gives_no_rate(self):
         away = sample()
         away["parts"][0]["s"] = dict(away=300)

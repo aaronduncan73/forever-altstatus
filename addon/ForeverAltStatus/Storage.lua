@@ -5,7 +5,7 @@ local addon, A = ...
 local raw = pcall
 local hidden = issecretvalue or function() return false end
 local current, measured, calls = "general", 0, 0
-local fallback = "1.24.0"
+local fallback = "1.25.0"
 local function addonVersion()
     local read = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     if read then
