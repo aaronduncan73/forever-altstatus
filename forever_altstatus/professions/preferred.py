@@ -81,6 +81,9 @@ def rework(steps, picks, start):
     """The steps with the picks in place of the guide's own from `start` on. Every point stays covered."""
     out = []
     for step in steps:
+        if step.get("tool"):
+            out.append(step)
+            continue
         for low, high, pick in _runs(step["from"], step["to"], picks, start):
             if pick is None:
                 out.append(_part(step, low, high))

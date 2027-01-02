@@ -39,6 +39,9 @@ def step(frm, to, craft, crafts, reagents, makes="", yields=1, source=None,
     e = {"kind": "step", "from": frm, "to": to, "craft": craft,
          "crafts": crafts, "reagents": reagents,
          "makes": craft if makes == "" else makes, "yields": yields}
+    # Only the original guide can identify a required tool. Ordinary steps can shrink to one point.
+    if crafts == 1 and to == frm + 1:
+        e["tool"] = True
     if source:
         e["source"] = source
     if learn:

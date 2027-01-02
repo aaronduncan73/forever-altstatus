@@ -14,9 +14,9 @@ class Demand:
     unpriced: Counter
 
     def allows(self, trial):
-        # An unchanged unknown cost cancels. A changed one prevents a price comparison.
+        # Only a saving on an unpriced material could offset a higher known cost.
         return (trial.short <= self.short and trial.sent <= self.sent
-                and (trial.unpriced != self.unpriced or trial.cost <= self.cost))
+                and (trial.cost <= self.cost or bool(self.unpriced - trial.unpriced)))
 
 
 def eligible(recipe, facts, skill):
@@ -38,6 +38,25 @@ def _end(steps, pick, skill):
     return end
 
 
+def _batches(steps, pick, skill, available):
+    """Largest first. Each tool gives its own point and splits the rounding of the two batches."""
+    end = _end(steps, pick, skill)
+    if not available or end <= skill:
+        return
+    spans, spent = [], 0
+    for step in steps:
+        if step.get("tool") and skill <= step["from"] < end:
+            spans.append((skill, step["from"], spent))
+            spent += preferred.crafts(pick, skill, step["from"])
+            skill = step["to"]
+    spans.append((skill, end, spent))
+    for low, high, before in reversed(spans):
+        for limit in range(min(high, low + available - before), low, -1):
+            count = before + preferred.crafts(pick, low, limit)
+            if count <= available:
+                yield limit, count
+
+
 def choose(steps, start, own, bought, candidates, demand):
     """Return one prefix. Try shorter ranges in order, as intermediate yields round in batches."""
     steps = [s for s in steps if s["kind"] != "extra" and s["to"] > start]
@@ -50,11 +69,7 @@ def choose(steps, start, own, bought, candidates, demand):
             continue
         inputs = {k: n for k, n in pick.entry["reagents"].items() if k not in bought}
         available = min((stock[k] // n for k, n in inputs.items()), default=0)
-        end = min(_end(steps, pick, skill), skill + available)
-        for high in range(end, skill, -1):
-            count = preferred.crafts(pick, skill, high)
-            if count > available:
-                continue
+        for high, count in _batches(steps, pick, skill, available):
             if baseline is None:
                 baseline = demand([])
             block = replace(pick, learn=skill, limit=high)

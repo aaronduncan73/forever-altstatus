@@ -13,7 +13,9 @@ from tests.window_fixture import opened
 
 
 NAMES = {1: "Firefin Snapper", 2: "Empty Vial", 3: "Kingsblood", 4: "Stranglekelp", 5: "Leaded Vial",
-         6: "Fire Oil", 7: "Elixir of Fire Power", 8: "Mana Potion", 9: "Test Dust", 10: "Test Flask"}
+         6: "Fire Oil", 7: "Elixir of Fire Power", 8: "Mana Potion", 9: "Test Dust", 10: "Test Flask",
+         11: "Greater Magic Essence", 12: "Lesser Magic Essence", 13: "Greater Magic Wand",
+         14: "Test Cogs", 15: "Test Gear"}
 
 
 def stock(item, count, place="bags", who="Ada"):
@@ -109,6 +111,41 @@ class Plans(unittest.TestCase):
         self.assertFalse(self.plan()["steps"][0]["entry"].get("held"))
         del self.market[1]
         self.assertTrue(self.plan()["steps"][0]["entry"]["held"])
+
+    def test_missing_snapper_price_cannot_offset_dearer_vials(self):
+        self.market.update({i: {"m": 100} for i in (3, 4, 6)})
+        self.app.vendor_prices[2] = 50000
+        self.assertEqual(self.plan()["steps"][0]["entry"]["craft"], "Elixir of Fire Power")
+        self.app.vendor_prices[2] = 4
+        self.assertEqual(self.plan()["steps"][0]["entry"]["craft"], "Fire Oil")
+        # A real saving on an unpriced input could still offset the dearer vials.
+        del self.market[6]
+        self.app.vendor_prices[2] = 50000
+        self.assertEqual(self.plan()["steps"][0]["entry"]["craft"], "Fire Oil")
+
+    def test_tools_split_both_held_and_chosen_crafts(self):
+        # Exactly enough for both batches. The rod has its own Lesser Magic Essences.
+        cases = [
+            ("enchanting", 104, 150, 13, (70, 110, 130, 150), [stock(11, 32), stock(12, 4)],
+             [("Greater Magic Wand", 104, 109, 5), ("Runed Silver Rod", 109, 110, 1),
+              ("Greater Magic Wand", 110, 130, 27), ("Enchant Boots - Minor Stamina", 130, 150, 20)]),
+            ("engineering", 53, 59, 15, (40, 60, 65, 70), [stock(14, 5)],
+             [("Test Gear", 53, 55, 2), ("Arclight Spanner", 55, 56, 1), ("Test Gear", 56, 59, 3)]),
+        ]
+        for key, start, target, item, levels, items, expected in cases:
+            for chosen in (False, True):
+                with self.subTest(key=key, chosen=chosen):
+                    route = profplan.Route(key, to=target, extras=False)
+                    recipe = dict(spell=111, name=NAMES[item], item=item)
+                    self.app.recipes["Ada"] = {route.name: {"recipes": [recipe]}}
+                    self.app.catalog = {111: dict(facts(item, levels, [(items[0]["id"], 1)]), profession=route.name)}
+                    if chosen:
+                        pick, _ = self.tab.preferred.pick(route, 111, "yellow", {111})
+                        route.prefer([pick], start)
+                    result = self.work(route, "Ada", profplan.Holdings(items), start, {})
+                    rows = [(r["entry"]["craft"], r["entry"]["from"], r["entry"]["to"], r["count"])
+                            for r in result["steps"]]
+                    self.assertEqual(rows, expected)
 
     def test_green_first_stop_at_target_and_buy_new_vendor_input(self):
         self.add(9, [(3, 1), (10, 1)], green=153)

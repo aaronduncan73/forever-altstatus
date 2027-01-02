@@ -296,7 +296,8 @@ profession-plan.json.
 **Uses what you already have** marks a known orange or yellow recipe that can give points before the guide resumes.
 The plan checks your bags, bank and mail, allows unlimited vendor supplies and leaves reservations alone. It shortens
 later steps to match. It skips changes that increase shortages, require more from other characters or raise the estimated
-cost when the prices needed for comparison are known. A craft you chose keeps its place.
+cost. A saving on an unpriced material can make the cost comparison uncertain. A craft you chose keeps its place.
+Both kinds of craft pause for the guide’s required rods and engineering tools, then resume if they can still give points.
 
 ![At Alchemy 151, seven Firefin Snapper allow three Fire Oil crafts before the shorter elixir step.](held-materials.png)
 
