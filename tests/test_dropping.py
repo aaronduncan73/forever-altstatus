@@ -54,8 +54,11 @@ class Order(unittest.TestCase):
         self.assertEqual([d.quest for d in found], [3, 2, 4, 1])
 
 
+CANDIDATES = range(21, 29)
+
+
 class Advise(unittest.TestCase):
-    def advise(self, count, other, candidates=range(21, 29), now=None):
+    def advise(self, count, other, candidates=CANDIDATES, now=None):
         self.asked = []
         return dropping.advise(now or route(stop(entry(1, "log"))), [could(n) for n in candidates], count, 60,
                                lambda quests: self.asked.append(quests) or other)
