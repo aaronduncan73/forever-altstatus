@@ -1,6 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.101.0
+
+Profession plans use up the materials you already have first.
+
+The companion addon stays at version 1.26.0. If you skipped the last release, the program offers **Update addon** when it starts.
+
+Nobody has followed one of the new profession plans in the game yet, and the addon's corrections in 1.26.0 for dungeon runs haven't been
+tried in the game either, so please say if something looks wrong.
 
 - **Profession plans can start with recipes you know and materials you already have.** An orange or yellow craft can
   shorten the guide without increasing shortages, transfers or the estimated cost where prices are known. Your chosen crafts come first.
