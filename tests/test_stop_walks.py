@@ -3,7 +3,7 @@ import math
 import unittest
 from unittest.mock import patch
 
-from forever_altstatus.quests import evenings, handins, rounds, routes
+from forever_altstatus.quests import evenings, handins, refine, rounds, routes
 from tests.test_route_rules import Land, ids, plan, quest
 
 GIVER, FIELD, TOWN = (10, 10), (10, 30), (12, 10)
@@ -93,7 +93,8 @@ class Evenings(unittest.TestCase):
                      2: ({}, {"start": (1, 50, 50), "do": (1, 50, 40), "end": (1, 50, 50)})}, {})
         known = routes.RouteQuests(land.records, {}, {1, 2}, set(), set(), set())
         options = routes.RouteOptions(20, None, {}, routes.Time(), None)
-        first, = routes.QuestRoute(land, options, known, routes.Journey.bind(land.estimate, None)).plan((1, 50, 50), {})["stops"]
+        with patch.object(refine.Refiner, "refine", lambda *_args: None):          # or they would be picked up first
+            first, = routes.QuestRoute(land, options, known, routes.Journey.bind(land.estimate, None)).plan((1, 50, 50), {})["stops"]
         self.assertEqual(handins.walk(land.quest_places(1), land.estimate), 10)     # half of there and back, as if others went along
         self.assertAlmostEqual(first["minutes"], 1 + 40 + 2 * .2)
 

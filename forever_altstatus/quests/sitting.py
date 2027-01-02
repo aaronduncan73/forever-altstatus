@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 
 from forever_altstatus.journeys import casts
 
+from . import handins
 from .experience import after
 from .routes import Time
 
@@ -34,12 +35,15 @@ class Sitting:
     gained: int = 0             # XP, from the stops done
     rested: int = 0             # how much of what they were rested for is used up
     ahead: tuple = ()           # the quest IDs of each stop that was to follow
+    taken: tuple = ()           # those that they picked up and haven't done yet
     cast: tuple = ()            # (spell, when it is ready again) of what the stops done have cast
 
     def ticked(self, hub, now):
-        later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
+        taken = tuple(q["id"] for q in hub["quests"] if handins.taken_along(q))
+        later = tuple(q["id"] for q in hub["quests"] if q.get("later") and q["id"] not in taken)
         ids = tuple(q["id"] for q in hub["quests"] if not q.get("later"))
         return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids, cast=self.casting(hub, now),
+                       taken=tuple(q for q in self.taken if q not in ids + later) + taken,
                        worked=tuple(q for q in self.worked if q not in ids) + later,
                        at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1,
                        gained=self.gained + sum(hub.get(kind, 0) for kind in ("xp", "kills", "rested")), rested=self.rested + 2 * hub.get("rested", 0))
@@ -85,7 +89,7 @@ class Sitting:
                     planned=self.ahead)
 
     def saved(self):
-        return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
+        return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), taken=list(self.taken), stops=self.stops,
                     at=list(self.at) if self.at else None, following=self.following, gained=self.gained, rested=self.rested,
                     ahead=[list(ids) for ids in self.ahead], cast=[list(pair) for pair in self.cast],
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
@@ -118,5 +122,5 @@ def read(saved, seen, now):
     if saved.get("seen") == seen:
         gained, rested = (saved.get(name) if isinstance(saved.get(name), int) else 0 for name in ("gained", "rested"))
         fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), gained=gained, rested=rested,
-                        worked=numbers(saved.get("worked")) or (), at=numbers(saved.get("at"), 3))
+                        worked=numbers(saved.get("worked")) or (), taken=numbers(saved.get("taken")) or (), at=numbers(saved.get("at"), 3))
     return fresh

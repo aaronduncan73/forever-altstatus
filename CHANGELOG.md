@@ -11,6 +11,10 @@
 - **What next? can start with a class quest.** They give little XP and belong to no zone, so it left them out without saying so, even when
   you chose to follow one. Now it names the one that is open, and **Put it first** starts the route with it.
 - **Spells to train leads to the quest for Poisons** wherever a spell needs it.
+- **What next? picks up nearby quests before it leaves town.** It used to plan a quest that you don't have yet as one trip of its own, so it
+  could send you out past a giver and back again. Now a stop can say **Pick up**, with the stop where you do that quest.
+- **Picking up a quest no longer makes the route worse.** What next? could drop a good route on the way, because its XP only counts at the
+  hand-in. Now it also tries changes to the finished route, one at a time, and keeps each one that gives more XP an hour.
 
 ## 1.99.1
 

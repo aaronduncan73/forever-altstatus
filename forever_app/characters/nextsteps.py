@@ -3,6 +3,7 @@ from functools import partial
 
 from forever_altstatus import todo
 from forever_altstatus.quests.experience import MAX_LEVEL
+from forever_altstatus.quests.handins import taken_along
 from forever_altstatus.wording import plural
 from forever_app.quests.chainlines import to_pick_up
 from forever_app.quests.killwords import in_all
@@ -27,7 +28,8 @@ def line(who, place, hub, open_page):
     """One stop as a task. `place`: how many come before it."""
     quests = hub["quests"]
     ready = all(q.get("ready") for q in quests)
-    what = "%s %s" % ("Hand in" if ready else "Do", plural(len(quests), "quest"))
+    take = all(taken_along(q) for q in quests)
+    what = "%s %s" % ("Hand in" if ready else "Pick up" if take else "Do", plural(len(quests), "quest"))
     if hub["xp"] or hub.get("later") or hub.get("kills"):
         what += ": " + in_all(hub)
     names = [q.get("label") or q["name"] for q in quests]

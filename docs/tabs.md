@@ -212,12 +212,13 @@ be done already.
   out your own with them. The same text twice changes nothing, and **Remove** takes someone's times out again.
 - **What next?** plans the time you have (30 minutes, 1, 2 or 4 hours) as a route of stops, starting where
   the character last took or handed in a quest. Press **Done** at a stop and the rest is worked out again from there, in
-  the time that is left and with the XP of that stop. It stays as it was planned, unless another way gives a tenth
+  the time that is left and with the XP of that stop. It stays as it was planned, unless another way gives a fifth
   more XP an hour. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
   program closes. Ticks count until the character next logs out, when the game's own record takes over. A stop is a group of quests close
   together in one zone: the ones in the log, and ones the character can take now.
   Several routes for the whole time are planned side by side, and the one with the most XP per hour is kept, travel
-  included. The XP of the quests, of the kills they ask for and of being rested is shown apart. When two quests of
+  included. A quest that you don't have yet can be picked up before you set off, or at a stop on the way, and done later where the
+  route passes its place: **Pick up** says at which stop. The XP of the quests, of the kills they ask for and of being rested is shown apart. When two quests of
   a stop want the same creature, a kill counts for both, and one of them says how many more it needs. The XP of a
   quest counts where it is handed in, a quest that brings much
   less than the others stays out, and quests that open as the level rises on the way are planned in. A hearthstone or teleport is

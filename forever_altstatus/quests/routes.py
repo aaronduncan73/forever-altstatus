@@ -157,6 +157,7 @@ class QuestRoute:
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}       # what is known of each quest at a level. All forks share it
+        self.spots = {}         # the places of each quest. Shared as well
         self.fixed = {}         # (quest, level): whether it is open, or None where that depends on other quests. Shared as well
         self.affects = {}       # quest: those of them that it can open or close. Shared as well
         self.answers = {}       # quest: whether it is open, for those of them that were asked about since that changed
@@ -177,10 +178,15 @@ class QuestRoute:
                     dungeon.append((qid, q["name"], self.source.instance_names.get(instance, "")))
         return sorted(dungeon, key=lambda row: (row[2], row[1]))
 
+    def places_of(self, qid):
+        if qid not in self.spots:
+            self.spots[qid] = self.source.quest_places(qid)
+        return self.spots[qid]
+
     def entry(self, qid, q):
         logged = qid in self.log
         ready = qid in self.finished
-        places = self.source.quest_places(qid)
+        places = self.places_of(qid)
         if qid in self.short and not places["do"] and places["end"]:
             # Nowhere known to work on it, and handing it in would be a wasted trip.
             self.waiting.append((qid, q["name"]))
@@ -282,6 +288,11 @@ class QuestRoute:
         room = max(0, left - travel - OVERHEAD)
         hub["quests"] = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, room,
                                       LOG - len(self.log) - self.unknown)
+        return self.weigh(hub, travel)
+
+    def weigh(self, hub, travel):
+        """The time and XP of a stop with just these quests, and its score. False when there is nothing in it."""
+        source = self.source
         effort.share(hub["quests"], self.level)
         rounds.share(hub, self.journey.estimate, self.walks)
         quests = hub["quests"]
@@ -299,15 +310,17 @@ class QuestRoute:
     def accept(self, hub, pos):
         hub["quests"].sort(key=lambda q: (q["status"] != "log", -gives(q)))
         pos = self.journey.accept(hub, pos)
-        later = {q["id"] for q in hub["quests"] if q["later"]}
-        ids = {q["id"] for q in hub["quests"]} - later
+        along = {q["id"] for q in hub["quests"] if handins.taken_along(q)}
+        later = {q["id"] for q in hub["quests"] if q["later"]} - along
+        ids = {q["id"] for q in hub["quests"]} - later - along
+        self.log.update(along)
         self.used.update(ids)
         self.done.update(ids)
         self.log.difference_update(ids)
         self.carried.difference_update(ids)
         for carrying in (self.log, self.finished, self.carried):
             carrying.update(later)
-        for quest in ids | later:
+        for quest in ids | later | along:
             for other in self.affects.get(quest, ()):
                 self.answers.pop(other, None)
         hub["level"], hub["rested"] = self.level, min(hub["kills"], self.rested // 2)
@@ -361,7 +374,7 @@ class QuestRoute:
         first, others, chosen = choose_start(ranked, self.options.first) if ranked else (None, [], False)
         # Not those that open up on the way, and each only once.
         aside = {kind: list(getattr(self, kind)) for kind in ("group", "waiting", "tough")}
-        route = evenings.best(self, pos, [first] if chosen else ranked, most)
+        route = evenings.best(self, pos, [first] if chosen else ranked, most, chosen)
         if route:
             others = [hub for hub in ranked if hub["key"] != route[0]["key"]][:len(others)]
         return {"stops": route, "others": others, "chosen": chosen,

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from forever_altstatus.quests import evenings, experience, routes, sitting
+from forever_altstatus.quests import evenings, experience, refine, routes, sitting
 from forever_altstatus.quests.sitting import Sitting, read
 from forever_app.quests.routeplans import RoutePlans
 from forever_app.quests.stopjourneys import QuestJourneys
@@ -24,7 +24,7 @@ class Weighing(unittest.TestCase):
 
     def test_a_poor_start_can_lead_to_the_best_evening(self):
         """Stop by stop, the two rich ones come first, and there is no time left for the end of the chain."""
-        with patch.object(evenings, "TRIED", 1):
+        with patch.object(evenings, "TRIED", 1), patch.object(refine.Refiner, "refine", lambda *_args: None):
             self.assertEqual(ids(self.best()), [[4], [5], [1]])
         route = self.best()
         self.assertEqual(ids(route)[:3], [[1], [2], [3]])
@@ -66,7 +66,9 @@ class Weighing(unittest.TestCase):
         """Stop by stop, quest 3 comes first, and then the way back to where they stand now."""
         places = {1: ({"xp": 20000}, {"do": (1, 50, 50), "end": (2, 50, 50)}), 3: quest(3, 50, 50, xp=9000)}
         with patch.object(evenings, "TRIED", 1):
-            self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[3], [1], [1]])
+            with patch.object(refine.Refiner, "refine", lambda *_args: None):
+                self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[3], [1], [1]])
+            self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[1], [3], [1]])     # one change makes it better
         self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[1], [3], [1]])
 
     def test_two_routes_never_share_what_they_cast(self):

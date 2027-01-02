@@ -7,6 +7,7 @@ from forever_altstatus.journeys.casts import HEARTHSTONE, RECALL
 from forever_altstatus.maps import towns
 from forever_altstatus.quests import danger
 from forever_altstatus.quests.chains import NOW
+from forever_altstatus.quests.handins import taken_along
 from forever_altstatus.wording import listed, plural
 from forever_app.quests import chainlines
 from forever_app.quests.killwords import fights, worth
@@ -128,9 +129,30 @@ def handed_in(e, turn_ins):
     return ["hand in at stop %d" % stop if stop else "hand in" + (" to " + e["to"] if e["to"] else "") + " another time"]
 
 
-def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
-    """`chosen`: the steps of the chain they follow, and what follows another one."""
+class Visits:
+    """At which stop of a route each quest is taken along, worked on and handed in."""
+
+    def __init__(self, hubs=()):
+        every = [(n, e) for n, h in enumerate(hubs, 1) for e in h["quests"]]
+        self.taken = {e["id"]: n for n, e in every if taken_along(e)}
+        self.done = {e["id"]: n for n, e in reversed(every) if not taken_along(e)}
+        self.handed_in = {e["id"]: n for n, e in every if e.get("carried")}
+
+
+def to_take(parts, e, h, stop):
+    """One line for a quest that is only picked up here."""
+    bits = ["%d" % e["level"]] + (["from %s" % e["from"] + spot(e, h)] if e["from"] else [])
+    parts += [("\t", ""), ("Pick up ", ""), (e.get("label") or e["name"], "", ("quest", e["id"])),
+              ("  (%s)" % ", ".join(bits + (["do it at stop %d" % stop] if stop else [])) + "\n", "dim")]
+
+
+def quests(parts, h, progress, visits=None, chosen=((), None)):
+    """`visits`: see Visits. `chosen`: the steps of the chain they follow, and what follows another one."""
+    visits = visits or Visits()
     for e in h["quests"]:
+        if taken_along(e):
+            to_take(parts, e, h, visits.done.get(e["id"]))
+            continue
         parts.append(("\t", ""))
         parts.append((e.get("label") or e["name"], "", ("quest", e["id"])))
         bits = ["%d" % e["level"]]
@@ -139,10 +161,11 @@ def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
         if e.get("ready"):
             bits.append(hand_in(e, progress) + (" to %s" % e["to"] if e["to"] else "") + spot(e, h))
         elif e["status"] == "log":
-            bits += ["in the log, " + progress.quest(e["id"]).summary()] + ["work" + place for place in [spot(e, h)] if place]
+            taken = visits.taken.get(e["id"])
+            bits += ["picked up at stop %d" % taken if taken else "in the log, " + progress.quest(e["id"]).summary()] + ["work" + place for place in [spot(e, h)] if place]
         elif e["from"]:
             bits.append("from %s" % e["from"] + spot(e, h))
-        bits += handed_in(e, turn_ins or {})
+        bits += handed_in(e, visits.handed_in)
         parts.append(("  (%s)" % ", ".join(bits), "dim"))
         parts.append(("  %s XP" % format(e["xp"], ","), ""))
         if fights(e):
@@ -158,6 +181,14 @@ def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
     chainlines.leads_on(parts, h)
 
 
+def contents(hub):
+    """'3 quests and 1 to pick up · 2,400 XP'"""
+    along = sum(taken_along(e) for e in hub["quests"])
+    if along == len(hub["quests"]):
+        return "%s to pick up" % plural(along, "quest")
+    return "%s%s · %s" % (plural(len(hub["quests"]) - along, "quest"), " and %d to pick up" % along if along else "", worth(hub))
+
+
 def credit(hub):
     others = len(hub["quests"]) - 1
     return "Quest stop" + (f" · {others} more quest{'' if others == 1 else 's'} around it" if others else "")
@@ -166,7 +197,7 @@ def credit(hub):
 def stops(parts, route, journey, progress, show_map, own=None, chosen=((), None)):
     """`own` gives more links for a stop. `chosen`: see quests."""
     hubs = route["stops"]
-    turn_ins = {e["id"]: n for n, h in enumerate(hubs, 1) for e in h["quests"] if e.get("carried")}
+    visits = Visits(hubs)
     level = hubs[0].get("level")
     parts.append(("\nYour route: %s in order\n" % plural(len(hubs), "stop"), "head"))
     for n, h in enumerate(hubs, 1):
@@ -187,12 +218,10 @@ def stops(parts, route, journey, progress, show_map, own=None, chosen=((), None)
             stop = (h["x"], h["y"], None, "Preparation", "Quest stop")
             parts.append(("  Map", "link", ("call", partial(show_map, h["zone"], stop=stop))))
         parts.extend(own(h) if own else ())
-        parts.append(("\n%s · %s · about %d min incl. travel\n" %
-                      (plural(len(h["quests"]), "quest"),
-                       worth(h), round(h["minutes"] + (h["travel"] or 0))), "dim"))
+        parts.append(("\n%s · about %s min incl. travel\n" % (contents(h), round(h["minutes"] + (h["travel"] or 0)) or "1"), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
-        quests(parts, h, progress, turn_ins, chosen)
+        quests(parts, h, progress, visits, chosen)
         if hubs[n:] and any(chain.answer != NOW for chain in h.get("chains", ())):
             after = hubs[n]
             parts.append(("\tNow go on to stop %d: %s in about %d min.\n" % (

@@ -6,11 +6,16 @@ from copy import copy
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import refine
+
 KEPT, TRIED = 6, 4      # the routes that go on after each stop, and the next stops tried in each of them
 FINAL = 4               # how many of them are compared by road
+REFINED = 3             # and how many of those are made better piece by piece
 ON_THE_WAY = 3          # minutes: a hand-in this near goes first, whatever else there is
 FULL = .9               # of the time there is, which counts in any case: a shorter evening isn't better for its good hour
-STEADY = 1.1            # the rest of an evening stays as it was planned, unless another way gives a tenth more XP an hour
+OVER = 1.1              # times the budget: a route may run a tenth over, for every one of these times is a guess
+KEPT_UNLESS = 1.05      # times the XP an hour: what a change to the later stops of such an evening has to give
+STEADY = 1.2            # the rest of an evening stays as it was planned, unless another way gives a fifth more XP an hour
 
 
 def worth(stops):
@@ -100,7 +105,12 @@ def other_starts(draft):
     return [[stops[at], *stops[:at], *stops[at + 1:]] for at in range(1, len(stops))]
 
 
-def best(state, pos, firsts, most):
+def _stays(firsts, chosen):
+    """Whether the first stop is settled: they chose it, it belongs to the chain they follow, or it is a hand-in on the way."""
+    return chosen or len(to_try(firsts, TRIED)) < min(len(firsts), TRIED) or any(quest["wanted"] for quest in firsts[0]["quests"])
+
+
+def best(state, pos, firsts, most, chosen=False):
     """The stops of the best route that begins with one of `firsts`."""
     begin = Draft(state.fork(), pos)
     begin.state.journey = state.journey.careful()
@@ -110,16 +120,26 @@ def best(state, pos, firsts, most):
     # Each start by itself, or those with a good first stop would crowd out one that is better in the end.
     starts = to_try(firsts, TRIED)
     others = [draft for first in starts for draft in grow(begin, [first], most, KEPT, TRIED, usual.rate())]
-    full = FULL * min(state.options.time.budget, max(draft.elapsed for draft in [usual, *others]))
+    time = state.options.time
+    full = FULL * min(time.budget, max(draft.elapsed for draft in [usual, *others]))
 
     def good(draft):
         return draft.rate(full), -draft.elapsed
+
+    def refined(draft, locked, gain=refine.BETTER):
+        """Made better piece by piece, without its first `locked` stops, and timed by road."""
+        found = refine.Refiner(begin, state.journey, time.budget * OVER, most, locked).refine(draft.stops, firsts, gain)
+        return found.by_road(pos, state.journey) if found else draft
     if len(starts) > 1:
         others += [as_planned(begin, firsts, most, stops) for stops in other_starts(max([usual, *others], key=good))]
-    planned = as_planned(begin, firsts, most, state.options.time.planned) if state.options.time.planned else usual
     final = [usual, *sorted(others, key=good, reverse=True)[:FINAL]]
-    found, planned = max((draft.by_road(pos, state.journey) for draft in final), key=good), planned.by_road(pos, state.journey)
-    return planned.stops if state.options.time.planned and planned.rate(full) * STEADY >= found.rate(full) else found.stops
+    timed = {refine.outline(draft.stops): draft for draft in (draft.by_road(pos, state.journey) for draft in final)}
+    found = max((refined(draft, int(_stays(firsts, chosen))) for draft in sorted(timed.values(), key=good, reverse=True)[:REFINED]), key=good)
+    if not time.planned:
+        return found.stops
+    before = [as_planned(begin, firsts, most, time.planned), refine.again(begin, time.budget * OVER, most, time.planned)]
+    planned = refined(max((draft.by_road(pos, state.journey) for draft in before if draft), key=good), 1, KEPT_UNLESS)
+    return planned.stops if planned.rate(full) * STEADY >= found.rate(full) else found.stops
 
 
 def fork(state):

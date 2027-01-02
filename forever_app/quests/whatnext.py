@@ -5,7 +5,7 @@ from functools import partial
 import time
 
 from forever_altstatus.journeys import casts
-from forever_altstatus.quests import chains, sitting
+from forever_altstatus.quests import chains, refine, sitting
 from forever_altstatus.wording import listed, plural, spell
 from forever_app.quests import droplines
 from forever_app.quests.routeui import title
@@ -52,9 +52,10 @@ class Evening:
                       ("Bring back", "link", ("call", partial(self.keep, now.bring_back()))), ("\n", "")]
 
     def in_log(self):
-        """The quests in the log by now: without those that the stops they ticked handed in."""
+        """The quests in the log by now: with what the stops they ticked took along, and without
+        what those handed in."""
         now = self.sitting
-        return set(self.app.quest_logs.get(self.who, ())).difference(now.done).union(now.worked)
+        return set(self.app.quest_logs.get(self.who, ())).union(now.taken).difference(now.done).union(now.worked)
 
     def log(self, parts, route):
         """That the quest log is nearly full, and what they could drop."""
@@ -66,7 +67,7 @@ class Evening:
         """The sitting with this stop done, and with it skipped. The stops after it stay ahead."""
         planned = self.routes.plans.get(self.who)
         stops = planned.route["stops"] if planned and planned.route else ()
-        now = replace(self.sitting, ahead=tuple(tuple(q["id"] for q in stop["quests"]) for stop in stops if stop is not hub))
+        now = replace(self.sitting, ahead=tuple(stop.ids() for stop in refine.outline([stop for stop in stops if stop is not hub])))
         return now.ticked(hub, time.time()), now.skip(hub, title(hub), dt.date.today())
 
     def links(self, hub):

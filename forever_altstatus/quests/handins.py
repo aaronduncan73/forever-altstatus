@@ -18,7 +18,7 @@ def reckon(hub, estimate):
     there in "onward". `estimate(place, hub)` gives minutes, or None where there is no way: such quests are left out."""
     trips = {}
     for quest in hub["quests"]:
-        quest.update(minutes=quest["work"] + quest["way"], kills=quest["alone"], onward=0, later=False)
+        quest.update(minutes=quest["work"] + quest["way"], kills=quest["alone"], onward=0, later=taken_along(quest))
         for kind, spot in (quest["places"] or {}).items():
             if spot and _elsewhere(kind, spot, hub):
                 key = kind, spot[0], round(spot[1] / CELL), round(spot[2] / CELL)
@@ -47,6 +47,11 @@ def walk(places, estimate, logged=False, far=0.0):
     ways += [(last, end, NEARBY)] if last and end else []
     near = [(a, b) for a, b, most in ways if a[0] == b[0] and math.dist(a[1:3], b[1:3]) <= most]
     return sum(estimate(a, {"zone_id": b[0], "x": b[1], "y": b[2]}) or 0 for a, b in near) / 2 + far * (len(ways) - len(near))
+
+
+def taken_along(quest):
+    """Whether a stop only takes this quest, for a later one to work on."""
+    return bool(quest.get("along"))
 
 
 def carried(hub):

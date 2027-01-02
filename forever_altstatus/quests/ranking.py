@@ -49,9 +49,10 @@ def score_stop(hub, travel, extra, zone_name):
     the choice, with the way there ("onward"), but its XP is earned "later", not at this stop. That of its "kills" is."""
     quests = hub["quests"]
     xp = sum(gives(q) for q in quests)
-    if not xp and not any(q.get("wanted") for q in quests):
+    if not xp and not any(q.get("wanted") or q.get("along") for q in quests):
         return False
-    minutes = sum(q["minutes"] for q in quests) + OVERHEAD
+    passing = all(q.get("along") for q in quests)       # they only take quests along before they set off
+    minutes = sum(q["minutes"] for q in quests) + (0 if passing else OVERHEAD)
     onward = sum(q.get("onward", 0) for q in quests)
     hours = (minutes + travel + onward) / 60.0
     later = sum(q["xp"] for q in quests if q.get("later"))

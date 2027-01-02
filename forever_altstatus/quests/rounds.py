@@ -7,6 +7,8 @@ import math
 from functools import cache
 from itertools import pairwise
 
+from .handins import taken_along
+
 AGAIN = 2           # times that each quest is taken out of the finished round once more, and put back where it costs least
 
 
@@ -72,7 +74,7 @@ def share(hub, estimate, known):
     """Count the walk of a stop in the minutes of its quests, in the place of what each was given for it ("way"). The farther a quest
     leads by itself, the more of the walk is its own. `known`: the walks that were worked out before."""
     quests = hub["quests"]
-    key = hub["zone_id"], frozenset((quest["id"], quest["status"], quest["ready"], quest["later"]) for quest in quests)
+    key = hub["zone_id"], frozenset((quest["id"], quest["status"], quest["ready"], quest["later"], taken_along(quest)) for quest in quests)
     if key not in known:
         known[key] = walk(hub, estimate)
     ways = sum(quest["way"] for quest in quests)
